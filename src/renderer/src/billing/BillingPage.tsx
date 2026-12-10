@@ -207,7 +207,9 @@ export function BillingPage({ num, onNavigate }: { num: string; onNavigate: (s: 
                 {s.rows.length === 0 && (
                   <tr>
                     <td colSpan={COLUMNS.length + 4} className="faint">
-                      {t('Nada en este periodo. Registra facturas y gastos en sus secciones.')}
+                      <span className="table-empty">
+                        {t('Nada en este periodo. Registra facturas y gastos en sus secciones.')}
+                      </span>
                     </td>
                   </tr>
                 )}

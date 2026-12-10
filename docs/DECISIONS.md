@@ -1303,3 +1303,23 @@ Reproducido en `tests/unit/sync-measure.test.ts`: con el código anterior, leer 
   - cuando compensa, el ordenador sube una instantánea compacta y cifrada, pero no con datos móviles, y el móvil nunca;
   - un equipo se pone al día desde ella;
   - las copias no van a la nube salvo que se pida (unidad y e2e).
+
+### D-134 · Todo cabe en un móvil de 360 px y los PDF se ven en el visor (v0.20.4)
+
+El usuario abrió en el móvil el menú ⋯ de un libro, tocó su archivo y no pudo pulsar «Guardar una copia» porque se salía de la pantalla. Además, la herramienta de PDF «no funcionaba bien»: el visor de archivos decía que los PDF no tenían vista previa.
+
+- **Cómo se buscó:** un recorrido nuevo de la interfaz del móvil (`tests/e2e-mobile/pantallas.spec.ts`) a 360 px de ancho, el móvil estrecho habitual. Abre cada sección, la ficha nueva de cada colección, la ficha de un libro y el visor de su archivo, los dos lectores y los diálogos de Ajustes e Inicio. Apunta todo lo visible que se sale de la pantalla o del margen de la página, salvo dentro de algo que se desplaza a lo ancho; una capa fija dentro de algo que se desplaza (un diálogo en la ficha) sí tiene que caber. Con el código anterior falla en el visor de archivos.
+- **Arreglos:**
+  - **Visor de archivos:** el nombre largo no se encogía (`min-width: 0`) y empujaba «Guardar una copia» y la × fuera de la pantalla. En el móvil va a pantalla completa, con el nombre y la × arriba y el tamaño y el botón debajo.
+  - **PDF en el visor:** se ven página a página con el visor del lector (pdf.js en continuo, cargado solo al abrir un PDF). Si no se puede abrir, se dice y queda «Guardar una copia».
+  - **Cabecera de la ficha:** en el brief (+ Tarea, Duplicar, Como plantilla, Enviar a la papelera y ×) los botones se partían en tres líneas y la × quedaba fuera. En el móvil, arriba el tipo y la ×; debajo, los botones, que saltan de línea si no caben.
+  - **Pestañas de la ficha (Detalles, Historial, Versiones):** la rejilla de la ficha aplastaba a cero, o montaba sobre el primer campo, las filas que se desplazan a lo ancho. Ahora cada fila lleva su alto entero (`grid-auto-rows: max-content`).
+  - **Rejillas que no cabían en 360 px:**
+    - las celdas de Inicio, con las cifras clave al personalizar, y el cuerpo de Ajustes, con el editor de temas, se ensanchaban con su contenido: ahora tienen una columna `minmax(0, 1fr)`;
+    - el formulario de colección nueva va campo a campo;
+    - las rejillas de columnas de 200 px o más usan `minmax(min(N, 100%), 1fr)`: en pantallas anchas, igual que antes; en las estrechas, una columna del ancho que haya.
+  - **Tabla de Facturación vacía:** el aviso se cortaba por la derecha. Ahora se queda a la vista y en varias líneas.
+- **Tests:**
+  - el recorrido de 360 px;
+  - en escritorio, que el PDF de un libro se ve en el visor de archivos.
+  - En la prueba de libros del móvil, los manejadores del EPUB hostil que la CSP del lector bloquea ya no cuentan como error de consola: los Chromium nuevos lo avisan desde el marco del lector, y que no queden en la página ya se comprueba aparte.

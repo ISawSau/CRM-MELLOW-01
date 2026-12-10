@@ -164,6 +164,22 @@ test('el PDF se lee con pdf.js en la propia app', async () => {
   await page.getByTestId('reader-close').click()
 })
 
+test('el PDF de la ficha se ve en el visor de archivos (D-134)', async () => {
+  await page.getByTestId('library-tab-todos').click()
+  await page
+    .getByTestId('book-card')
+    .filter({ hasText: 'Manual en PDF' })
+    .getByTestId('book-details')
+    .click()
+  await page.getByTestId('record-panel').locator('.file-open').first().click()
+  await expect(page.getByTestId('preview-pdf').locator('canvas').first()).toBeVisible({
+    timeout: 20_000,
+  })
+  await shot('52b-visor-pdf')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+})
+
 test('«Lista»: los libros con las vistas del motor de datos', async () => {
   await page.getByTestId('library-tab-lista').click()
   await expect(page.getByTestId('page-libro')).toBeVisible()

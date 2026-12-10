@@ -1,6 +1,6 @@
 # Especificación del CRM personal
 
-Versión 0.16 · 31 de octubre de 2026
+Versión 0.17 · 10 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -352,7 +352,7 @@ El negocio actual es ecommerce y no usa formularios de leads. Si en el futuro se
 - Vínculo con anuncios: manual (buscar y elegir el anuncio) y automático opcional mediante una convención de nombres configurable, por ejemplo `{cliente}_{angulo}_{formato}_v{version}`. Explorar también la coincidencia automática por hash de imagen.
 - Rendimiento: métricas agregadas de todos los anuncios vinculados a cada creatividad y ranking por etiqueta (qué ángulos, hooks o formatos rinden mejor).
 - Archivo de referencias (swipe file) opcional: anuncios propios o de la competencia guardados como referencia, con captura o vídeo, enlace a la biblioteca de anuncios, notas y etiquetas. Se distingue del material propio con un filtro.
-- Vista galería con previsualización grande y reproducción de vídeo.
+- Vista galería con previsualización grande y reproducción de vídeo. El visor de archivos enseña imágenes, vídeos y, con pdf.js, los PDF página a página (D-134); para lo demás, «Guardar una copia».
 - *Fase 4:* creatividades con tipo, archivos, copy o guion con formato, estado (Borrador, Aprobada, Activa, Pausada, Quemada), cliente, brief, enlace y las etiquetas de la lista (ángulo, hook, formato, proporción, nivel de consciencia, avatar, oferta y producto; todas editables). Vistas Biblioteca, Todas, Por estado y Swipe file. Versiones manuales («Guardar versión» con nota) con comparación de cambios respecto a la actual y restaurar. *Fase 7:* vínculo con anuncios (manual, por código o por convención de nombres), rendimiento por creatividad en su ficha y ranking por etiqueta en Campañas → Creatividades (D-064). Pendiente: rendimiento por versión y coincidencia por hash de imagen.
 
 ### 7.9 Facturación y cobros
@@ -470,7 +470,7 @@ Cada fase termina con algo que funciona, tests y build verificado en Windows y L
 | 10. Gmail | Hilos por cliente y contacto. |
 | 11. X y LinkedIn | Conectores por API si son gratuitos; si no, importación de CSV con mapeo guardado. Retirado en la 0.13.3 (D-091). |
 | 12. Personalización avanzada | Colecciones personalizadas, plantillas de brief definitivas, widgets de inicio configurables, editor de temas (crear y modificar temas desde la app). |
-| 13. Móvil | App de Android con el mismo motor e interfaz adaptada a pantalla táctil; la bóveda se trae y sincroniza con Google Drive (D-101). Todo cabe a lo ancho: menús y diálogos como hojas que suben desde abajo, tablas sin columnas fijas y estadísticas de dos en dos (D-122). Barra inferior a tu gusto (D-129). Al salir de la app sigue desbloqueada el tiempo elegido, 15 minutos por defecto (D-130). |
+| 13. Móvil | App de Android con el mismo motor e interfaz adaptada a pantalla táctil; la bóveda se trae y sincroniza con Google Drive (D-101). Todo cabe a lo ancho, también en un móvil de 360 px: menús y diálogos como hojas que suben desde abajo, tablas sin columnas fijas, estadísticas de dos en dos (D-122), la cabecera de la ficha en dos filas y el visor de archivos a pantalla completa (D-134). Barra inferior a tu gusto (D-129). Al salir de la app sigue desbloqueada el tiempo elegido, 15 minutos por defecto (D-130). |
 | 14. Rendimiento y negocio | Objetivos por cliente con colores de verde a rojo en Campañas, lista de arranque, ritmo de gasto del mes, fatiga creativa, avisos del sistema, registro de tests A/B, beneficio por hora y resumen semanal (D-104 a D-109). |
 | 15. Biblioteca y lector | Libros en PDF y ebook cifrados en la bóveda, lector pensado para el móvil con apariencia a tu gusto, posición sincronizada, ratos de lectura, racha y objetivo anual (D-123). |
 

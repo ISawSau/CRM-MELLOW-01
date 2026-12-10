@@ -709,7 +709,7 @@
 
 .gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: var(--space-3);
   padding-top: var(--space-2);
 }
@@ -955,6 +955,11 @@
   flex: 1;
   overflow: auto;
   display: grid;
+  /*
+   * Cada fila, con su alto entero: con poco sitio, la rejilla aplastaba las que se desplazan
+   * a lo ancho (las pestañas de la ficha en el móvil quedaban a cero o encima de los campos).
+   */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: var(--space-4);
   padding: var(--space-4);
@@ -1452,7 +1457,7 @@ img.ProseMirror-separator {
 
 .home-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: var(--space-4);
 }
 
@@ -1852,6 +1857,8 @@ img.ProseMirror-separator {
 
 .preview-name {
   flex: 1;
+  /* Un nombre largo se corta con «…» en lugar de empujar los botones fuera. */
+  min-width: 0;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1864,6 +1871,17 @@ img.ProseMirror-separator {
   min-height: 0;
   padding: var(--space-3);
   overflow: auto;
+}
+
+/* Un PDF: sus páginas ocupan todo el visor y se desplazan (D-134). */
+.preview-body:has(> .preview-pdf) {
+  padding: 0;
+  place-items: stretch;
+}
+
+.preview-pdf {
+  position: relative;
+  min-height: 0;
 }
 
 .preview-body img,
@@ -2033,6 +2051,8 @@ img.ProseMirror-separator {
 
 .home-item-cell {
   display: grid;
+  /* Al ancho de su hueco (sin esto, las cifras clave la ensanchaban en el móvil). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   align-content: start;
   min-width: 0;
@@ -2141,4 +2161,16 @@ img.ProseMirror-separator {
 .fields-editor {
   display: grid;
   gap: var(--space-4);
+}
+
+/*
+ * Aviso de tabla vacía: a la vista y en varias líneas aunque la tabla sea más ancha que la
+ * pantalla (en el móvil se cortaba por la derecha).
+ */
+.table-empty {
+  position: sticky;
+  left: var(--space-3);
+  display: inline-block;
+  max-width: calc(100vw - 96px);
+  white-space: normal;
 }

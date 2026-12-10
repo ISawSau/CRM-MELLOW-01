@@ -35,6 +35,7 @@ export function PdfPane({
   enhance,
   crop,
   events,
+  loading,
   ref,
 }: {
   file: FileRef
@@ -46,6 +47,8 @@ export function PdfPane({
   /** Recortar márgenes: 0 nada … 3 mucho (D-124). */
   crop: number
   events: PaneEvents
+  /** Mientras abre (en el visor de archivos no es un libro). */
+  loading?: string
   ref: Ref<PaneHandle>
 }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
@@ -301,7 +304,7 @@ export function PdfPane({
       data-testid="reader-pdf"
       ref={box}
     >
-      {!doc && <p className="reader-loading">{t('Abriendo el libro…')}</p>}
+      {!doc && <p className="reader-loading">{loading ?? t('Abriendo el libro…')}</p>}
       {mode === 'paginado' ? (
         <div
           className="pdf-stage-wrap"
