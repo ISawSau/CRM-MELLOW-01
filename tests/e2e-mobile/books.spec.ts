@@ -61,6 +61,12 @@ test.beforeAll(async ({ browser }) => {
   page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
+    // Los manejadores del libro hostil de prueba, bloqueados por la CSP del lector (que es lo
+    // que se quiere): los Chromium nuevos lo avisan en la consola del marco del lector, en
+    // otro origen. Que no queden en la página ya lo comprueba «leer el EPUB».
+    const blockedInBook =
+      /inline event handler/.test(m.text()) && !m.location().url.startsWith(BASE)
+    if (blockedInBook) return
     if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) errors.push(m.text())
   })
 })
