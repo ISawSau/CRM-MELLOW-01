@@ -1,3 +1,10 @@
+## Novedades de la 0.20.4 · El móvil, sin botones fuera de la pantalla y PDF a la vista
+
+- **Arreglado: «Guardar una copia» se salía de la pantalla** al abrir el archivo de un libro (⋯ → archivo). El visor ocupa ahora la pantalla entera, con el nombre arriba y el botón debajo.
+- **Los PDF se ven en el visor de archivos**, página a página, en el móvil y en el ordenador. Antes decía que no tenían vista previa.
+- **Fichas más claras en el móvil:** arriba el tipo y la ×; debajo, los botones (+ Tarea, Duplicar, Como plantilla, Enviar a la papelera), sin salirse ni partirse en tres líneas. Las pestañas Detalles, Historial y Versiones vuelven a verse.
+- **Todo cabe en un móvil estrecho (360 px):** Inicio al personalizar, el editor de temas, crear una colección y el aviso de Facturación sin datos ya no se cortan por la derecha. Cada versión se comprueba pantalla a pantalla a ese ancho.
+
 ## Novedades de la 0.20.3 · Nunca más cientos de MB por leer unas páginas
 
 - **Arreglado: tras leer unas páginas se subía la base de datos entera** (con mucho histórico de Meta, cientos de MB). Pasaba por dos motivos:
