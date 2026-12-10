@@ -78,7 +78,7 @@
 
 .tool-options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
   gap: var(--space-3) var(--space-4);
   align-items: end;
 }
@@ -297,7 +297,7 @@
 
 .block-options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   gap: var(--space-3) var(--space-4);
   align-items: end;
 }

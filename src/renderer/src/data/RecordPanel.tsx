@@ -149,7 +149,7 @@ export function RecordPanel({
           </button>
           <button
             type="button"
-            className="icon-btn"
+            className="icon-btn panel-close"
             aria-label={t('Cerrar ficha')}
             onClick={onClose}
           >
