@@ -1,6 +1,6 @@
 import { pickFiles } from './pick-files'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type DragEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type DragEvent } from 'react'
 import type { FieldDef, FileRef } from '@shared/data/fields'
 import { formatBytes, isPreviewImage, isVideo } from '@shared/files'
 import { t } from '@shared/i18n'
@@ -17,6 +17,11 @@ import { useToast } from '../ui/Toast'
 
 export const fileUrl = (id: string) => (isMobile() ? `/vault/file/${id}` : `vault://file/${id}`)
 export const thumbUrl = (id: string) => (isMobile() ? `/vault/thumb/${id}` : `vault://thumb/${id}`)
+
+// El visor de PDF del lector (D-123), solo cuando se abre un PDF (y pdf.js, con él).
+const PdfPane = lazy(() => import('../books/PdfPane').then((m) => ({ default: m.PdfPane })))
+const isPdf = (mime: string, name: string) => mime === 'application/pdf' || /\.pdf$/i.test(name)
+const NO_TAPS = { onOpened() {}, onRelocate() {}, onTap() {}, onLink() {}, onEscape() {} }
 
 const THUMB_SIDE = 480
 const pending = new Set<string>()
@@ -148,6 +153,7 @@ export function FilePreview({ file, onClose }: { file: FileRef; onClose: () => v
   }, [onClose])
   const mime = info.data?.mime ?? file.mime
   const meta = info.data
+  const [pdfError, setPdfError] = useState<string | null>(null)
   return (
     <>
       <div className="overlay overlay-dark" onClick={onClose} />
@@ -159,15 +165,18 @@ export function FilePreview({ file, onClose }: { file: FileRef; onClose: () => v
         data-testid="file-preview"
       >
         <div className="preview-head">
-          <span className="preview-name">{file.name}</span>
-          <span className="faint num">
+          <span className="preview-name" title={file.name}>
+            {file.name}
+          </span>
+          <span className="faint num preview-meta">
             {formatBytes(file.size)}
             {meta?.width ? ` · ${meta.width}×${meta.height}` : ''}
             {meta?.duration ? ` · ${meta.duration} s` : ''}
           </span>
           <button
             type="button"
-            className="btn"
+            className="btn preview-save"
+            data-testid="preview-save"
             onClick={() =>
               void call('files:export', { id: file.id, name: file.name })
                 .then((p) => p && toast.show(t('Guardado: {path}', { path: p })))
@@ -176,7 +185,12 @@ export function FilePreview({ file, onClose }: { file: FileRef; onClose: () => v
           >
             {t('Guardar una copia')}
           </button>
-          <button type="button" className="icon-btn" aria-label={t('Cerrar')} onClick={onClose}>
+          <button
+            type="button"
+            className="icon-btn preview-close"
+            aria-label={t('Cerrar')}
+            onClick={onClose}
+          >
             ×
           </button>
         </div>
@@ -185,11 +199,30 @@ export function FilePreview({ file, onClose }: { file: FileRef; onClose: () => v
             <img src={fileUrl(file.id)} alt={file.name} />
           ) : isVideo(mime) ? (
             <video src={fileUrl(file.id)} controls autoPlay />
+          ) : isPdf(mime, file.name) && !pdfError ? (
+            // Las páginas una debajo de otra, como en el lector en continuo (D-134).
+            <div className="preview-pdf" data-testid="preview-pdf">
+              <Suspense fallback={null}>
+                <PdfPane
+                  file={file}
+                  initialPage={null}
+                  mode="continuo"
+                  invert={false}
+                  enhance="no"
+                  crop={0}
+                  loading={t('Abriendo el PDF…')}
+                  events={{ ...NO_TAPS, onError: (m) => setPdfError(m) }}
+                  ref={null}
+                />
+              </Suspense>
+            </div>
           ) : (
             <p className="muted">
-              {t(
-                'Este tipo de archivo no tiene vista previa. «Guardar una copia» lo deja donde elijas.',
-              )}
+              {pdfError
+                ? t('No se ha podido abrir el PDF. «Guardar una copia» lo deja donde elijas.')
+                : t(
+                    'Este tipo de archivo no tiene vista previa. «Guardar una copia» lo deja donde elijas.',
+                  )}
             </p>
           )}
         </div>

@@ -360,4 +360,7 @@ export const data: Record<string, string> = {
   'Elemento soltado.': 'Item dropped.',
   'Elemento soltado fuera; no cambia.': 'Item dropped outside; nothing changes.',
   'Movimiento cancelado.': 'Move cancelled.',
+  'Abriendo el PDF…': 'Opening the PDF…',
+  'No se ha podido abrir el PDF. «Guardar una copia» lo deja donde elijas.':
+    'The PDF could not be opened. “Save a copy” puts it wherever you choose.',
 }
