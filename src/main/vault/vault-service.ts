@@ -24,6 +24,7 @@ import { FileStore, loadOrCreateFilesKey } from '../files/file-store'
 import { backupVault } from '../db/backup'
 import {
   closeDb,
+  compactIfWorth,
   openEncryptedDb,
   rekeyDb,
   toDrizzle,
@@ -364,6 +365,14 @@ export class VaultService {
         beforeMigrate: (from, to) =>
           backupVault(vaultPath, db, `antes-de-migrar-v${from}-a-v${to}`),
       })
+      if (result.applied.length) {
+        try {
+          compactIfWorth(db)
+        } catch (e) {
+          // Sin sitio en el disco, por ejemplo: la bóveda funciona igual, solo ocupa más.
+          console.error('compactIfWorth', e)
+        }
+      }
       const manifest = readManifest(vaultPath)
       if (manifest.schemaVersion !== result.to) {
         writeManifest(vaultPath, { ...manifest, schemaVersion: result.to })

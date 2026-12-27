@@ -25,15 +25,6 @@ export class Notifier {
     return this.vault.status().state === 'unlocked'
   }
 
-  /** Tras sincronizar con Meta: cuántos avisos nuevos de alertas o fatiga hay. */
-  alerts(n: number): void {
-    if (n <= 0 || !this.unlocked() || !this.vault.data.getNotifySettings().alerts) return
-    this.platform.notify(
-      APP,
-      tn(n, 'Tienes {n} aviso nuevo en Campañas.', 'Tienes {n} avisos nuevos en Campañas.'),
-    )
-  }
-
   /** Tareas para hoy o atrasadas: una vez al día. */
   checkTasks(): void {
     if (!this.unlocked() || !this.vault.data.getNotifySettings().tasks) return

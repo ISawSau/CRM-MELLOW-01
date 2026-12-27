@@ -144,9 +144,6 @@ export function CommandPalette({
                   onSelect={run(() => actions.navigate(s.id))}
                 >
                   <span>{t(s.label)}</span>
-                  {s.phase !== null && (
-                    <span className="faint">{t('fase {n}', { n: String(s.phase) })}</span>
-                  )}
                 </Command.Item>
               ))}
             </Command.Group>

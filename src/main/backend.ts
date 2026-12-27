@@ -1,22 +1,13 @@
-import { safeFileName } from '@shared/files'
-import { t } from '@shared/i18n'
 import type { IpcEvent, IpcEvents } from '@shared/ipc'
-import type { DecodedImage } from '@shared/tools'
-import { AnalysisService } from './analysis/analysis-service'
 import { AutoLock } from './auto-lock'
 import type { ConfigStore } from './config'
-import { GmailService } from './gmail/gmail-service'
 import { GoogleLogins } from './sync/google-auth'
 import { createHandlers } from './ipc/handlers'
 import type { IpcHandlers } from './ipc/run'
-import { MetaService } from './meta/meta-service'
 import { Notifier } from './notifier'
 import { UpdateService, type UpdateTarget } from './updates'
 import type { Platform } from './platform'
-import type { ReportFonts } from './reports/report-html'
-import { ReportService } from './reports/report-service'
 import { SyncService } from './sync/sync-service'
-import { ToolsService } from './tools/tools-service'
 import { isVaultFolder } from './vault/vault-file'
 import { VaultService } from './vault/vault-service'
 import { BooksService } from './books/books-service'
@@ -27,18 +18,10 @@ export interface BackendOptions {
   hostname: string
   /** Envía un evento a la interfaz. */
   emit: <E extends IpcEvent>(event: E, payload: IpcEvents[E]) => void
-  /** Servidores falsos de Meta, BCE y Google: solo en desarrollo y tests. */
+  /** Servidor falso de Google: solo en desarrollo y tests. */
   testUrls?: {
-    graph?: string | undefined
-    ecb?: string | undefined
-    metaPollMs?: string | undefined
     google?: string | undefined
   }
-  /** Lo que solo existe en escritorio (FFmpeg, HEIC, PDF). */
-  ffmpeg?: () => string
-  decodeHeic?: (data: Uint8Array) => Promise<DecodedImage | null>
-  print?: (html: string) => Promise<Buffer>
-  fonts?: () => ReportFonts
   /**
    * API de la última versión de GitHub (D-114). Sin indicar, la oficial; null la
    * desactiva (desarrollo y tests, para no salir a internet).
@@ -57,9 +40,6 @@ export interface BackendOptions {
 export interface Backend {
   vault: VaultService
   sync: SyncService
-  meta: MetaService
-  tools: ToolsService
-  gmail: GmailService
   autoLock: AutoLock
   handlers: IpcHandlers
   /** Sube lo pendiente y bloquea (bloqueo manual y por inactividad). */
@@ -118,12 +98,9 @@ export function createBackend(o: BackendOptions): Backend {
     ...(o.compact === false ? { compact: false } : {}),
     // Un cambio aquí se sube a los pocos segundos; lo que llega de otro equipo se enseña.
     onLocalChange: () => sync.notifyLocalChange(),
-    onApplied: (changes) => {
+    onApplied: () => {
       emit('data:changed', { entity: null, undo: vault.data.undoState() })
       emit('books:changed', null)
-      emit('analysis:changed', null)
-      if ([...changes.tables].some((t) => t.startsWith('ad_') || t === 'fx_rates'))
-        emit('meta:changed', meta.status())
     },
     // Los libros se bajan siempre, aunque pasen del límite: son para leerlos en el móvil.
     alwaysDownload: () => books.bookFileIds(),
@@ -143,21 +120,6 @@ export function createBackend(o: BackendOptions): Backend {
     },
     onChange: (status) => emit('sync:changed', status),
   })
-  const meta: MetaService = new MetaService(vault, {
-    onChange: (status) => emit('meta:changed', status),
-    onData: () => emit('meta:changed', meta.status()),
-    onSynced: () => notifier.alerts(analysis.evaluate()),
-    ...(urls.graph ? { graphUrl: urls.graph } : {}),
-    ...(urls.ecb ? { ecbUrl: urls.ecb } : {}),
-    ...(urls.metaPollMs ? { pollMs: Number(urls.metaPollMs) } : {}),
-    // Con datos móviles, Meta no se actualiza sola (a mano, sí; D-131).
-    ...(platform.isMetered ? { metered: () => platform.isMetered!() } : {}),
-  })
-  const analysis = new AnalysisService(vault, {
-    currency: () => meta.settings().displayCurrency,
-    tableSettings: () => meta.tableSettings(),
-    onChange: () => emit('analysis:changed', null),
-  })
   const notifier: Notifier = new Notifier(vault, platform)
   const updates: UpdateService = new UpdateService(vault, {
     current: () => platform.version(),
@@ -165,49 +127,8 @@ export function createBackend(o: BackendOptions): Backend {
     ...(o.releasesUrl !== undefined ? { url: o.releasesUrl } : {}),
     ...(o.updateTarget ? { target: o.updateTarget } : {}),
   })
-  const saveResult = (name: string) =>
-    platform.saveAs({
-      title: t('Guardar el resultado'),
-      defaultName: safeFileName(name),
-      folder: 'downloads',
-      buttonLabel: t('Guardar'),
-    })
-  const tools = new ToolsService(vault, {
-    ffmpeg: o.ffmpeg ?? (() => ''),
-    savePath: saveResult,
-    onProgress: (p) => emit('tools:progress', p),
-    ...(o.decodeHeic ? { decodeHeic: o.decodeHeic } : {}),
-  })
-  const reports = new ReportService(vault, {
-    print: o.print ?? (() => Promise.reject(new Error('Sin PDF en esta plataforma'))),
-    savePath: saveResult,
-    fonts: o.fonts ?? (() => ({ display: null, body: null })),
-    displayCurrency: () => meta.settings().displayCurrency,
-    tableSettings: () => meta.tableSettings(),
-    actionTypes: () => meta.actionTypes(),
-    addDocument: (name, file, tipo, clientId) => tools.addDocument(name, file, tipo, clientId),
-  })
-  const gmail = new GmailService(vault, {
-    openBrowser: (url) => platform.openExternal(url),
-    logins,
-    driveClient: () => sync.googleClient(),
-    onChange: (s) => emit('gmail:changed', s),
-    ...(urls.google
-      ? {
-          apiUrl: `${urls.google}/gmail/v1`,
-          tokenUrl: `${urls.google}/token`,
-          revokeUrl: `${urls.google}/revoke`,
-        }
-      : {}),
-  })
-  const stopServices = () => {
-    autoLock.stop()
-    meta.dispose()
-    tools.dispose()
-    gmail.dispose()
-  }
   const lockWithSync = async () => {
-    stopServices()
+    autoLock.stop()
     try {
       await sync.beforeClose()
     } finally {
@@ -217,7 +138,7 @@ export function createBackend(o: BackendOptions): Backend {
   }
   const autoLock = new AutoLock(vault, Date.now, () => void lockWithSync())
   const lockNow = () => {
-    stopServices()
+    autoLock.stop()
     sync.dispose()
     vault.lock()
   }
@@ -235,11 +156,6 @@ export function createBackend(o: BackendOptions): Backend {
     config,
     autoLock,
     sync,
-    meta,
-    analysis,
-    tools,
-    reports,
-    gmail,
     updates,
     books,
     readerUrl: o.readerUrl,
@@ -252,9 +168,6 @@ export function createBackend(o: BackendOptions): Backend {
   return {
     vault,
     sync,
-    meta,
-    tools,
-    gmail,
     autoLock,
     handlers,
     lockWithSync,

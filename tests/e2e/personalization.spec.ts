@@ -10,7 +10,7 @@ import {
   type Launched,
 } from './app'
 
-/** Fase 12: temas propios, Inicio configurable, plantillas de brief y colecciones. */
+/** Fase 12: temas propios, Inicio configurable y colecciones. */
 
 let ctx: Launched
 let page: Page
@@ -172,38 +172,29 @@ test('estilo del tema: clásico o flotante, transparencia y animaciones', async 
 
 test('los iconos de las secciones son SVG y se eligen en Ajustes', async () => {
   await page.getByTestId('nav-ajustes').click()
-  const nav = page.getByTestId('nav-clientes')
-  await expect(nav.locator('svg.lucide-users')).toHaveCount(1)
+  const nav = page.getByTestId('nav-contactos')
+  await expect(nav.locator('svg.lucide-contact')).toHaveCount(1)
   const block = page.getByTestId('section-icons-settings')
-  await block.getByTestId('section-icon-clientes').click()
+  await block.getByTestId('section-icon-contactos').click()
   await block.getByLabel('Buscar icono').fill('brief')
   await block.getByTestId('icon-briefcase').click()
   await expect(nav.locator('svg.lucide-briefcase')).toHaveCount(1)
   await block.getByRole('button', { name: 'De serie' }).click()
-  await expect(nav.locator('svg.lucide-users')).toHaveCount(1)
+  await expect(nav.locator('svg.lucide-contact')).toHaveCount(1)
 })
 
-test('Inicio configurable: quitar, reordenar, añadir un widget y restablecer', async () => {
+test('Inicio configurable: quitar, reordenar y restablecer', async () => {
   await page.getByTestId('nav-inicio').click()
   const home = page.getByTestId('page-inicio')
   const cells = home.locator('.home-item-cell')
-  await expect(cells).toHaveCount(8)
+  await expect(cells).toHaveCount(3)
+  await expect(cells.first()).toContainText('Lectura')
   await page.getByTestId('home-customize').click()
   await home.getByRole('button', { name: 'Quitar Notas recientes y fijadas' }).click()
   await expect(home.getByTestId('home-notes')).toHaveCount(0)
-  await expect(cells).toHaveCount(7)
-  // Alertas sube por encima de Tareas (la última es Lectura, D-123).
-  await expect(cells.last()).toContainText('Lectura')
-  await expect(cells.nth(5)).toContainText('Alertas')
-  await home.getByRole('button', { name: 'Subir Alertas' }).click()
-  await expect(cells.nth(5)).toContainText('Tareas')
-  await home.getByRole('button', { name: '+ Widget de análisis' }).click()
-  const dlg = page.getByTestId('widget-dialog')
-  await dlg.getByLabel('Tipo').selectOption('line')
-  await dlg.getByLabel('Título (opcional)').fill('Gasto diario')
-  await dlg.getByRole('button', { name: 'Guardar' }).click()
-  await expect(cells).toHaveCount(8)
-  await expect(cells.last().getByTestId('widget')).toContainText('Gasto diario')
+  await expect(cells).toHaveCount(2)
+  await home.getByRole('button', { name: 'Subir Tareas de hoy y atrasadas' }).click()
+  await expect(cells.first()).toContainText('Tareas')
   await page.getByTestId('home-customize').click()
   await expect(page.getByTestId('home-editor')).toBeHidden()
   if (shots) await page.screenshot({ path: join(shots, '81-inicio-personalizado.png') })
@@ -211,54 +202,13 @@ test('Inicio configurable: quitar, reordenar, añadir un widget y restablecer', 
   // Se guarda en la bóveda: sobrevive a cambiar de sección.
   await page.getByTestId('nav-notas').click()
   await page.getByTestId('nav-inicio').click()
-  await expect(cells).toHaveCount(8)
-  await expect(home.getByTestId('home-notes')).toHaveCount(0)
+  await expect(cells).toHaveCount(2)
+  await expect(cells.first()).toContainText('Tareas')
   await page.getByTestId('home-customize').click()
   await home.getByRole('button', { name: 'Restablecer Inicio' }).click()
   await expect(home.getByTestId('home-notes')).toHaveCount(1)
-  await expect(home.getByTestId('widget')).toHaveCount(0)
+  await expect(cells.first()).toContainText('Lectura')
   await page.getByTestId('home-customize').click()
-})
-
-test('brief desde plantilla con entrega y tareas; guardar un brief como plantilla', async () => {
-  await page.getByTestId('nav-briefs').click()
-  await page.getByTestId('from-template').click()
-  await page.getByRole('button', { name: 'Brief de campaña' }).click()
-  const panel = page.getByTestId('record-panel')
-  await expect(panel.locator('#panel-title')).toHaveValue('Brief de campaña')
-  await expect(panel).toContainText('Revisar el brief con el cliente')
-  await expect(panel).toContainText('Preparar las creatividades')
-  await expect(panel.getByRole('textbox', { name: 'Contenido' })).toContainText(
-    'Enlaza las creatividades en el campo «Creatividades» de este brief.',
-  )
-  await panel.locator('#panel-title').fill('Brief otoño')
-  await panel.locator('#panel-title').press('Enter')
-  await panel.getByTestId('save-as-template').click()
-  await page.getByLabel('Nombre de la plantilla').fill('Otoño')
-  await page.getByRole('button', { name: 'Guardar plantilla' }).click()
-  await expect(page.getByText('Plantilla «Otoño» guardada')).toBeVisible()
-  await panel.getByRole('button', { name: 'Cerrar ficha' }).click()
-
-  // En los ajustes de Briefs: la plantilla nueva, con una tarea propia.
-  await page.getByTestId('open-section-settings').click()
-  await page.getByTestId('section-tab-plantillas').click()
-  const box = page.getByTestId('brief-templates')
-  await box.getByRole('tab', { name: 'Otoño' }).click()
-  await expect(box.getByRole('textbox', { name: 'Título de la sección' })).toHaveCount(7)
-  await box.getByLabel('Entrega a los (días)').fill('3')
-  await box.getByRole('button', { name: '+ Tarea' }).click()
-  await box.getByRole('textbox', { name: 'Tarea', exact: true }).fill('Llamar al cliente')
-  await box.getByLabel('Días para «Llamar al cliente»').fill('1')
-  if (shots) await page.screenshot({ path: join(shots, '82-plantillas-brief.png') })
-  await box.getByRole('button', { name: 'Guardar plantillas' }).click()
-  await expect(page.getByText('Plantillas guardadas.')).toBeVisible()
-  await page.getByRole('button', { name: 'Cerrar ajustes' }).click()
-
-  await page.getByTestId('from-template').click()
-  await page.getByRole('button', { name: 'Otoño' }).click()
-  await expect(panel.locator('#panel-title')).toHaveValue('Otoño')
-  await expect(panel).toContainText('Llamar al cliente')
-  await panel.getByRole('button', { name: 'Cerrar ficha' }).click()
 })
 
 test('crear una colección: aparece en la barra lateral y se le añaden campos', async () => {

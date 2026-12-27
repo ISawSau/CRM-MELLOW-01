@@ -16,7 +16,7 @@ export async function checkSync(vault: VaultService, dir: string): Promise<void>
     await sync.sync()
     const first = sync.status()
     if (first.phase !== 'idle') throw new Error(`sincronizar: ${first.error ?? first.phase}`)
-    vault.data.create('cliente', {}, { title: 'Autoprueba sincronizada' })
+    vault.data.create('nota', {}, { title: 'Autoprueba sincronizada' })
     if (!sync.status().pending) throw new Error('el cambio no se ha apuntado para subirlo')
     await sync.sync()
     const after = sync.status()

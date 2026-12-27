@@ -18,9 +18,6 @@ import { getLocale, t } from '@shared/i18n'
 export const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 export const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
-/** Solo lectura del correo (fase 10, D-078). */
-export const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
-export const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
 /**
  * Tiempo para iniciar sesión en el navegador (elegir cuenta, segundo paso de verificación…).
  */

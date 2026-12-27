@@ -372,7 +372,7 @@ export function SyncSettings() {
             </label>
             <p className="hint">
               {t(
-                'Con datos móviles solo viajan los cambios, las miniaturas y el archivo o libro que abras; lo demás se baja con wifi. Meta tampoco se actualiza sola con datos móviles (sí con el botón).',
+                'Con datos móviles solo viajan los cambios, las miniaturas y el archivo o libro que abras; lo demás se baja con wifi.',
               )}
             </p>
           </>

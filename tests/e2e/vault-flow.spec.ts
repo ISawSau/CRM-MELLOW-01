@@ -50,8 +50,8 @@ test('crear, usar, bloquear, recuperar y reabrir una bóveda', async () => {
   }
 
   // Navegación por la barra lateral.
-  await page.getByTestId('nav-facturacion').click()
-  await expect(page.getByTestId('page-facturacion')).toContainText('Beneficio por cliente')
+  await page.getByTestId('nav-contactos').click()
+  await expect(page.getByTestId('page-contacto')).toContainText('Contactos')
 
   // Paleta Ctrl+K: cambiar al tema claro.
   await page.keyboard.press('Control+k')

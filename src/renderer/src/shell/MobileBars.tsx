@@ -3,22 +3,21 @@ import { t } from '@shared/i18n'
 import { SectionIcon } from '../ui/section-icons'
 import type { Section } from './sections'
 import { SyncProgressBar, useSyncStatus } from './sync'
-import { TimerItem } from './TimerItem'
 
 /** Secciones de serie de la barra inferior en el móvil; el resto, en el menú. */
-export const TAB_SECTIONS = ['inicio', 'clientes', 'tareas', 'campanas'] as const
+export const TAB_SECTIONS = ['inicio', 'biblioteca', 'tareas', 'notas'] as const
 
 /** Las que se ven: las elegidas en Ajustes (D-129) o las de serie; sin las que ya no existen. */
 export function tabSections(sections: Section[], chosen: readonly string[]): Section[] {
-  const ids = chosen.length ? chosen : TAB_SECTIONS
-  return ids
-    .map((id) => sections.find((s) => s.id === id))
-    .filter((s): s is Section => s !== undefined)
+  const find = (ids: readonly string[]) =>
+    ids.map((id) => sections.find((s) => s.id === id)).filter((s): s is Section => s !== undefined)
+  const own = find(chosen)
+  return own.length ? own : find(TAB_SECTIONS)
 }
 
 /**
- * Barra superior del móvil (D-101): menú, sección actual, búsqueda (la paleta de comandos),
- * cronómetro y bloquear.
+ * Barra superior del móvil (D-101): menú, sección actual, búsqueda (la paleta de comandos)
+ * y bloquear.
  */
 export function MobileTopBar({
   title,
@@ -46,7 +45,6 @@ export function MobileTopBar({
         <Menu size={22} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <h1 className="m-title">{title}</h1>
-      <TimerItem />
       <button
         type="button"
         className="m-icon-btn"

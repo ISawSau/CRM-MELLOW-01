@@ -1,28 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ReadingCard } from '../books/ReadingStats'
 import { useState } from 'react'
-import type { Widget } from '@shared/analysis'
 import { parseFieldConfig, type FieldDef } from '@shared/data/fields'
 import type { RecordRow } from '@shared/data/records'
-import { formatCurrency, formatNumber } from '@shared/format'
-import { OptionChip } from '../data/FieldValue'
 import { useFields, useRecords } from '../data/hooks'
 import { useNav, useProfile } from '../data/nav'
-import {
-  DEFAULT_HOME_LAYOUT,
-  HOME_CARD_LABELS,
-  HOME_CARDS,
-  homeItemKey,
-  type HomeCard,
-  type HomeItem,
-} from '@shared/home'
-import { AlertsCard, PacingCard, SpendCard } from '../analysis/HomeCards'
-import { WidgetDialog, WidgetView } from '../analysis/Widget'
+import { DEFAULT_HOME_LAYOUT, HOME_CARD_LABELS, HOME_CARDS, type HomeCard } from '@shared/home'
 import { call, IpcCallError } from '../lib/ipc'
 import { useToast } from '../ui/Toast'
 import { t } from '@shared/i18n'
 
-const ALL = { filters: [], match: 'all' as const, sorts: [] }
 const RECENT = {
   filters: [],
   match: 'all' as const,
@@ -30,16 +17,6 @@ const RECENT = {
 }
 
 const byKey = (fields: FieldDef[] | undefined, key: string) => fields?.find((f) => f.key === key)
-
-export function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="kpi">
-      <span className="kpi-label">{label}</span>
-      <span className="kpi-value num">{value}</span>
-      {hint && <span className="kpi-hint faint">{hint}</span>}
-    </div>
-  )
-}
 
 function RecordList({ rows, empty, entity }: { rows: RecordRow[]; empty: string; entity: string }) {
   const nav = useNav()
@@ -105,85 +82,6 @@ function TasksCard({ onNavigate }: { onNavigate: (section: string) => void }) {
   )
 }
 
-export function useClientStats() {
-  const cFields = useFields('cliente')
-  const clients = useRecords('cliente', ALL)
-  const etapa = byKey(cFields.data, 'etapa')
-  const fee = byKey(cFields.data, 'fee')
-  const stages = etapa?.type === 'select' ? parseFieldConfig('select', etapa.config).options : []
-  const cl = clients.data ?? []
-  const stageOf = (r: RecordRow) => (etapa ? (r.values[etapa.id] as string | undefined) : undefined)
-  const active = cl.filter((r) => stageOf(r) === 'activo')
-  const monthly = fee
-    ? active.reduce(
-        (sum, r) => sum + (typeof r.values[fee.id] === 'number' ? (r.values[fee.id] as number) : 0),
-        0,
-      )
-    : 0
-  return { cl, stages, stageOf, active, monthly }
-}
-
-function KpisCard() {
-  const profile = useProfile()
-  const contacts = useRecords('contacto', ALL)
-  const notes = useRecords('nota', RECENT)
-  const { cl, active, monthly } = useClientStats()
-  const currency = profile.data?.currency ?? 'EUR'
-  return (
-    <div className="kpis" data-testid="home-kpis">
-      <Kpi
-        label={t('Clientes activos')}
-        value={formatNumber(active.length, 0)}
-        hint={t('de {n} en total', { n: formatNumber(cl.length, 0) })}
-      />
-      <Kpi
-        label={t('Fees mensuales')}
-        value={formatCurrency(monthly, currency)}
-        hint={t('clientes activos')}
-      />
-      <Kpi label={t('Contactos')} value={formatNumber(contacts.data?.length ?? 0, 0)} />
-      <Kpi label={t('Notas')} value={formatNumber(notes.data?.length ?? 0, 0)} />
-    </div>
-  )
-}
-
-function StagesCard({ onNavigate }: { onNavigate: (section: string) => void }) {
-  const { cl, stages, stageOf } = useClientStats()
-  const maxCount = Math.max(1, ...stages.map((s) => cl.filter((r) => stageOf(r) === s.id).length))
-  return (
-    <section className="home-card" data-testid="home-stages">
-      <div className="home-card-head">
-        <h2 className="home-card-title">{t('Clientes por etapa')}</h2>
-        <button type="button" className="btn-link" onClick={() => onNavigate('clientes')}>
-          {t('Ver pipeline →')}
-        </button>
-      </div>
-      {stages.length === 0 ? (
-        <p className="faint">{t('Sin etapas.')}</p>
-      ) : (
-        <ul className="stage-bars">
-          {stages.map((s) => {
-            const n = cl.filter((r) => stageOf(r) === s.id).length
-            return (
-              <li key={s.id} className="stage-bar">
-                <OptionChip option={s} />
-                <span className="bar" aria-hidden="true">
-                  <span
-                    className="bar-fill"
-                    data-color={s.color}
-                    style={{ width: `${(n / maxCount) * 100}%` }}
-                  />
-                </span>
-                <span className="num">{n}</span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
-  )
-}
-
 function NotesCard({ onNavigate }: { onNavigate: (section: string) => void }) {
   const nFields = useFields('nota')
   const notes = useRecords('nota', RECENT)
@@ -211,28 +109,16 @@ function NotesCard({ onNavigate }: { onNavigate: (section: string) => void }) {
 
 function HomeCardView({ id, onNavigate }: { id: HomeCard; onNavigate: (s: string) => void }) {
   switch (id) {
-    case 'kpis':
-      return <KpisCard />
-    case 'etapas':
-      return <StagesCard onNavigate={onNavigate} />
-    case 'notas':
-      return <NotesCard onNavigate={onNavigate} />
-    case 'gasto':
-      return <SpendCard onNavigate={onNavigate} />
-    case 'ritmo':
-      return <PacingCard onNavigate={onNavigate} />
-    case 'tareas':
-      return <TasksCard onNavigate={onNavigate} />
-    case 'alertas':
-      return <AlertsCard onNavigate={onNavigate} />
     case 'lectura':
       return <ReadingCard onNavigate={onNavigate} />
+    case 'tareas':
+      return <TasksCard onNavigate={onNavigate} />
+    case 'notas':
+      return <NotesCard onNavigate={onNavigate} />
   }
 }
 
-const ALL_ACCOUNTS = { type: 'all' } as const
-
-/** Inicio (SPEC §7.1): visión general con tarjetas y widgets configurables (fase 12). */
+/** Inicio (SPEC §7.1): lo de hoy en unas pocas tarjetas, que se ordenan o se quitan. */
 export function Home({ onNavigate }: { onNavigate: (section: string) => void }) {
   const profile = useProfile()
   const qc = useQueryClient()
@@ -242,35 +128,29 @@ export function Home({ onNavigate }: { onNavigate: (section: string) => void }) 
     queryFn: () => call('home:layout'),
   })
   const [editing, setEditing] = useState(false)
-  const [widget, setWidget] = useState<Widget | 'new' | null>(null)
   const name = profile.data?.name.trim()
-  const items = layoutQ.data?.items ?? DEFAULT_HOME_LAYOUT.items
-  const hidden = HOME_CARDS.filter((c) => !items.some((i) => i.kind === 'card' && i.id === c))
+  const photo = profile.data?.photo
+  const cards = layoutQ.data?.cards ?? DEFAULT_HOME_LAYOUT.cards
+  const hidden = HOME_CARDS.filter((c) => !cards.includes(c))
 
-  const save = (next: HomeItem[] | null) =>
-    call('home:setLayout', { layout: next === null ? null : { items: next } })
+  const save = (next: HomeCard[] | null) =>
+    call('home:setLayout', { layout: next === null ? null : { cards: next } })
       .then((l) => qc.setQueryData(['data', 'home', 'layout'], l))
       .catch((e: unknown) =>
         toast.show(e instanceof IpcCallError ? e.message : t('No se ha podido guardar.'), 'error'),
       )
   const move = (i: number, d: -1 | 1) => {
-    const next = [...items]
+    const next = [...cards]
     const [it] = next.splice(i, 1)
     next.splice(i + d, 0, it!)
     void save(next)
   }
-  const label = (it: HomeItem) =>
-    it.kind === 'card'
-      ? t(HOME_CARD_LABELS[it.id])
-      : t('Widget: {title}', { title: it.widget.title || t('de análisis') })
 
   return (
     <div className="page page-wide" data-testid="page-inicio">
       <div className="section-head section-head-actions">
-        <div>
-          <span className="eyebrow">
-            <span className="num">00</span> {t('inicio')}
-          </span>
+        <div className="home-hello">
+          {photo && <img src={photo} alt="" className="avatar" />}
           <h1 className="title">
             {name ? t('Hola, {name}', { name: name.split(' ')[0] ?? '' }) : t('Inicio')}
           </h1>
@@ -288,9 +168,7 @@ export function Home({ onNavigate }: { onNavigate: (section: string) => void }) 
       {editing && (
         <div className="home-editor" data-testid="home-editor">
           <p className="muted">
-            {t(
-              'Ordena o quita tarjetas con los botones de cada una, y añade las que faltan o widgets de Análisis (de todas las cuentas).',
-            )}
+            {t('Ordena o quita tarjetas con los botones de cada una, y añade las que falten.')}
           </p>
           <div className="form-actions">
             {hidden.map((c) => (
@@ -298,14 +176,11 @@ export function Home({ onNavigate }: { onNavigate: (section: string) => void }) 
                 key={c}
                 type="button"
                 className="btn"
-                onClick={() => void save([...items, { kind: 'card', id: c }])}
+                onClick={() => void save([...cards, c])}
               >
                 + {t(HOME_CARD_LABELS[c])}
               </button>
             ))}
-            <button type="button" className="btn" onClick={() => setWidget('new')}>
-              + {t('Widget de análisis')}
-            </button>
             <button type="button" className="btn-link" onClick={() => void save(null)}>
               {t('Restablecer Inicio')}
             </button>
@@ -313,82 +188,53 @@ export function Home({ onNavigate }: { onNavigate: (section: string) => void }) 
         </div>
       )}
 
-      {items.length === 0 && (
+      {cards.length === 0 && (
         <div className="empty">
           <h2>{t('Inicio vacío')}</h2>
-          <p className="muted">{t('Pulsa «Personalizar» para añadir tarjetas o widgets.')}</p>
+          <p className="muted">{t('Pulsa «Personalizar» para añadir tarjetas.')}</p>
         </div>
       )}
       <div className="home-grid">
-        {items.map((it, i) => (
-          <div
-            key={homeItemKey(it)}
-            className="home-item-cell"
-            data-wide={
-              it.kind === 'card' ? it.id === 'kpis' : it.widget.size === 'l' ? true : undefined
-            }
-          >
-            {editing && (
-              <div className="home-item-tools" role="group" aria-label={label(it)}>
-                <span className="faint">{label(it)}</span>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={t('Subir {label}', { label: label(it) })}
-                  disabled={i === 0}
-                  onClick={() => move(i, -1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={t('Bajar {label}', { label: label(it) })}
-                  disabled={i === items.length - 1}
-                  onClick={() => move(i, 1)}
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={t('Quitar {label}', { label: label(it) })}
-                  onClick={() => void save(items.filter((_, j) => j !== i))}
-                >
-                  ×
-                </button>
-              </div>
-            )}
-            {it.kind === 'card' ? (
-              <HomeCardView id={it.id} onNavigate={onNavigate} />
-            ) : (
-              <WidgetView
-                w={it.widget}
-                filter={ALL_ACCOUNTS}
-                onEdit={editing ? () => setWidget(it.widget) : null}
-                onRemove={null}
-              />
-            )}
-          </div>
-        ))}
+        {cards.map((id, i) => {
+          const label = t(HOME_CARD_LABELS[id])
+          return (
+            <div key={id} className="home-item-cell" data-wide={id === 'lectura' || undefined}>
+              {editing && (
+                <div className="home-item-tools" role="group" aria-label={label}>
+                  <span className="faint">{label}</span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('Subir {label}', { label })}
+                    disabled={i === 0}
+                    onClick={() => move(i, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('Bajar {label}', { label })}
+                    disabled={i === cards.length - 1}
+                    onClick={() => move(i, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('Quitar {label}', { label })}
+                    onClick={() => void save(cards.filter((c) => c !== id))}
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+              <HomeCardView id={id} onNavigate={onNavigate} />
+            </div>
+          )
+        })}
       </div>
-      {widget && (
-        <WidgetDialog
-          widget={widget === 'new' ? null : widget}
-          onClose={() => setWidget(null)}
-          onSave={(w) => {
-            const exists = items.some((x) => x.kind === 'widget' && x.widget.id === w.id)
-            void save(
-              exists
-                ? items.map((x) =>
-                    x.kind === 'widget' && x.widget.id === w.id ? { ...x, widget: w } : x,
-                  )
-                : [...items, { kind: 'widget', widget: w }],
-            )
-            setWidget(null)
-          }}
-        />
-      )}
     </div>
   )
 }

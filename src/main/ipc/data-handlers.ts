@@ -11,12 +11,9 @@ type DataChannel = Extract<
   | `data:${string}`
   | `profile:${string}`
   | `tasks:${string}`
-  | `briefs:${string}`
   | `home:${string}`
   | `notify:${string}`
   | `files:${string}`
-  | `timer:${string}`
-  | `versions:${string}`
 >
 export type DataHandlers = Pick<IpcHandlers, DataChannel>
 
@@ -93,25 +90,13 @@ export function createDataHandlers(vault: VaultService, platform: Platform): Dat
       }
       return platform.delivered(path)
     },
-    'versions:list': ({ recordId }) => vault.data.listVersions(recordId),
-    'versions:create': ({ recordId, note }) => vault.data.createVersion(recordId, note),
-    'versions:restore': ({ versionId }) => vault.data.restoreVersion(versionId),
     'tasks:summary': () => vault.data.taskSummary(),
     'home:layout': () => vault.data.getHomeLayout(),
     'home:setLayout': ({ layout }) => vault.data.setHomeLayout(layout),
     'notify:settings': () => vault.data.getNotifySettings(),
     'notify:setSettings': (s) => vault.data.setNotifySettings(s),
-    'briefs:templates': () => vault.data.getBriefTemplates(),
-    'briefs:setTemplates': ({ templates }) => vault.data.setBriefTemplates(templates),
-    'briefs:createFromTemplate': ({ templateId, values }) =>
-      vault.data.createBriefFromTemplate(templateId, values),
-    'briefs:saveAsTemplate': ({ recordId, name }) => vault.data.saveBriefAsTemplate(recordId, name),
     'profile:get': () => vault.data.getProfile(),
     'profile:set': (profile) => vault.data.setProfile(profile),
-    'profile:activity': () => vault.data.activity(),
-    'timer:get': () => vault.data.getTimer(),
-    'timer:start': (input) => vault.data.startTimer(input),
-    'timer:stop': ({ discard }) => vault.data.stopTimer(discard),
     'data:update': ({ id, patch }) => vault.data.update(id, patch),
     'data:setLinks': ({ fieldId, fromId, toIds }) => vault.data.setLinks(fieldId, fromId, toIds),
     'data:duplicate': ({ id }) => vault.data.duplicate(id),

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Red: Meta, Google y el motor local (127.0.0.1). Y avisos del sistema (fase 14): solo
-         cuántos avisos o tareas hay, nunca nombres de clientes ni anuncios. -->
+    <!-- Red: Google y el motor local (127.0.0.1). Y avisos del sistema (fase 14): solo
+         cuántas tareas hay, nunca sus nombres. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Saber si la red es de datos móviles para no gastarlos (D-131). Permiso normal: no se pide. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

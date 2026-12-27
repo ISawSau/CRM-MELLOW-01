@@ -1,8 +1,8 @@
 {
   "name": "crm-mellow",
   "productName": "CRM-Mellow",
-  "version": "0.20.5",
-  "description": "CRM personal de media buying, local-first",
+  "version": "0.21.0",
+  "description": "Lector, notas, tareas y finanzas personales, local-first",
   "author": "yellowmellow",
   "license": "MIT",
   "private": true,
@@ -15,12 +15,8 @@
     "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@^13.0.3",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.3",
-    "echarts": "^6.1.0",
     "hash-wasm": "^4.12.0",
-    "heic-decode": "^2.1.0",
     "lucide-react": "^1.52.0",
-    "simple-icons": "^16.34.0",
-    "utif2": "^4.1.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {

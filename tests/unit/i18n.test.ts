@@ -38,11 +38,11 @@ describe('traducciones', () => {
     setLocale('en')
     expect(t('Idioma')).toBe('Language')
     expect(t('Texto que no está en el diccionario')).toBe('Texto que no está en el diccionario')
-    expect(t('{n} de {total} pasos', { n: 2, total: 5 })).toBe('2 of 5 steps')
-    expect(tn(1, '{n} cuenta', '{n} cuentas')).toBe('1 account')
-    expect(tn(3, '{n} cuenta', '{n} cuentas')).toBe('3 accounts')
-    expect(tc('facturacion', 'Beneficio')).toBe('Profit')
-    expect(tc('otro', 'Beneficio')).toBe('Benefit')
+    expect(t('Hola, {name}', { name: 'Ana' })).toBe('Hi, Ana')
+    expect(tn(1, '{n} registro', '{n} registros')).toBe('1 record')
+    expect(tn(3, '{n} registro', '{n} registros')).toBe('3 records')
+    expect(tc('texto', 'Título')).toBe('Heading')
+    expect(tc('otro', 'Título')).toBe('Title')
   })
 
   it('formatos: España o británico según el idioma', () => {
@@ -57,7 +57,7 @@ describe('traducciones', () => {
 
   it('cada texto de t() tiene su traducción y ninguno usa ${} (van como variables)', () => {
     const found = keys()
-    expect(found.length).toBeGreaterThan(1300)
+    expect(found.length).toBeGreaterThan(500)
     const dynamic = found.filter((k) => k.key.includes('${'))
     expect(dynamic.map((k) => `${k.file}: ${k.key}`)).toEqual([])
     const missing = [

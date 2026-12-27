@@ -297,7 +297,7 @@ describe('motor de datos', () => {
     expect(svc.data.undoState().canUndo).toBe(false)
     svc.dispose()
     const raw = readFileSync(join(path, 'crm.db'))
-    expect(raw.includes(Buffer.from('cliente'))).toBe(false)
+    expect(raw.includes(Buffer.from('contacto'))).toBe(false)
   })
 })
 

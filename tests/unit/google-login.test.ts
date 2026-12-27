@@ -188,7 +188,7 @@ describe('traer la bóveda como trabajo del motor', () => {
     const pc = new VaultService({ kdf: TEST_KDF, hostname: 'portatil' })
     vaults.push(pc)
     await pc.create(tempDir(), 'boveda', 'contraseña larga')
-    const record = pc.data.create('cliente', {}, { title: 'Desde el PC' })
+    const record = pc.data.create('contacto', {}, { title: 'Desde el PC' })
     const sync = new SyncService(pc, {
       hostname: 'portatil',
       openBrowser: browser,

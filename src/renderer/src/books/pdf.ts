@@ -1,7 +1,7 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { ReaderTocItem } from '@shared/reader-messages'
 import { fileUrl } from '../data/files'
-import { loadPdfJs } from '../tools/pdf'
+import { loadPdfJs } from './pdfjs'
 
 /**
  * PDF de la biblioteca con pdf.js (D-123), en la propia interfaz: pdf.js no ejecuta el

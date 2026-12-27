@@ -8,7 +8,7 @@ import { useAction } from '../lib/hooks'
 import { RecoveryKeyPanel } from '../screens/RecoveryKey'
 import { BUILT_IN_THEMES, findTheme, type Theme } from '@shared/themes'
 import { CollectionsSettings } from '../data/CollectionsSettings'
-import { MailTemplatesSettings } from '../gmail/MailTemplatesSettings'
+import { ProfileSettings } from './ProfileSettings'
 import { SectionIconsSettings } from './SectionIconsSettings'
 import { MobileTabsSettings } from './MobileTabsSettings'
 import { useNarrow } from '../lib/use-narrow'
@@ -345,6 +345,37 @@ function RotateKey() {
   )
 }
 
+/** Avisos del sistema (D-107). */
+function NotifyBlock() {
+  const qc = useQueryClient()
+  const key = ['data', 'notify']
+  const settings = useQuery({ queryKey: key, queryFn: () => call('notify:settings') })
+  const save = useAction(async (tasks: boolean) => {
+    qc.setQueryData(key, await call('notify:setSettings', { ...settings.data!, tasks }))
+  })
+  return (
+    <Block
+      title={t('Avisos')}
+      desc={t(
+        'Con la app abierta y la bóveda desbloqueada (también minimizada). El aviso solo dice cuántas tareas hay, nunca sus nombres: el sistema guarda los avisos fuera de la bóveda.',
+      )}
+    >
+      {settings.data && (
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="notify-tasks"
+            checked={settings.data.tasks}
+            onChange={(e) => void save.run(e.target.checked)}
+          />
+          <span>{t('Recordar una vez al día las tareas para hoy o atrasadas')}</span>
+        </label>
+      )}
+      {save.error && <Alert>{save.error.message}</Alert>}
+    </Block>
+  )
+}
+
 function UpdatesBlock() {
   const qc = useQueryClient()
   const settings = useQuery({
@@ -464,13 +495,14 @@ export function Settings({ status }: { status: VaultStatus }) {
         <h1 className="title">{t('Ajustes')}</h1>
       </div>
       <div>
+        <ProfileSettings />
         <Appearance status={status} />
         {narrow && <MobileTabsSettings status={status} />}
         <SectionIconsSettings status={status} />
         <CollectionsSettings />
-        <MailTemplatesSettings />
         <DataSettings />
         <SyncSettings />
+        <NotifyBlock />
         <AutoLock status={status} />
         <ChangePassword />
         <RotateKey />

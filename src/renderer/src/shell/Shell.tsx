@@ -6,11 +6,6 @@ import { DEFAULT_APPEARANCE, type Density } from '@shared/appearance'
 import { sectionIconName } from '../ui/section-icons'
 import { BUILT_IN_THEMES } from '@shared/themes'
 import type { VaultStatus } from '@shared/ipc'
-import { MetaPage } from '../meta/MetaPage'
-import { AnalysisPage } from '../analysis/AnalysisPage'
-import { BillingPage } from '../billing/BillingPage'
-import { ToolsPage } from '../tools/ToolsPage'
-import { ReportsPage } from '../reports/ReportsPage'
 import { DataPage } from '../data/DataPage'
 import { useDataEvents, useSections } from '../data/hooks'
 import { NavContext } from '../data/nav'
@@ -20,8 +15,6 @@ import { useActivityPing } from '../lib/hooks'
 import { ToastProvider, useToast } from '../ui/Toast'
 import { CommandPalette, type PaletteActions } from './CommandPalette'
 import { Home } from './Home'
-import { ProfilePage } from './ProfilePage'
-import { Upcoming } from './Pages'
 import { Settings } from './Settings'
 import { Sidebar } from './Sidebar'
 import { UpdateBanner } from './UpdateBanner'
@@ -253,26 +246,12 @@ function ShellInner({ status }: { status: VaultStatus }) {
               openRecordId={openRecord}
               onOpenRecord={setOpenRecord}
             />
-          ) : current.id === 'inicio' ? (
-            <Home onNavigate={navigate} />
-          ) : current.id === 'perfil' ? (
-            <ProfilePage onNavigate={navigate} />
-          ) : current.id === 'facturacion' ? (
-            <BillingPage num="03" onNavigate={navigate} />
-          ) : current.id === 'informes' ? (
-            <ReportsPage num="03" />
-          ) : current.id === 'herramientas' ? (
-            <ToolsPage num="03" />
-          ) : current.id === 'analisis' ? (
-            <AnalysisPage num="02" onMeta={() => navigate('campanas')} />
-          ) : current.id === 'campanas' ? (
-            <MetaPage num="02" />
           ) : current.id === 'papelera' ? (
             <TrashPage />
           ) : current.id === 'ajustes' ? (
             <Settings status={status} />
           ) : (
-            <Upcoming section={current} onSettings={goSettings} />
+            <Home onNavigate={navigate} />
           )}
         </main>
         {narrow ? (
@@ -285,12 +264,7 @@ function ShellInner({ status }: { status: VaultStatus }) {
             icons={(id) => sectionIconName(id, icons)}
           />
         ) : (
-          <StatusBar
-            status={status}
-            onOpenPalette={openPalette}
-            onSettings={goSettings}
-            onMeta={() => navigate('campanas')}
-          />
+          <StatusBar status={status} onOpenPalette={openPalette} onSettings={goSettings} />
         )}
         <ConflictDialog />
         {paletteOpen && (

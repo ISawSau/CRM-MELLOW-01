@@ -19,10 +19,10 @@ function device(path: string, hostname: string) {
   return { vault, sync }
 }
 
-const nombre = (v: VaultService) => v.data.listFields('cliente').find((f) => f.key === 'nombre')!
+const nombre = (v: VaultService) => v.data.listFields('contacto').find((f) => f.key === 'nombre')!
 const titles = (v: VaultService) =>
   v.data
-    .query('cliente')
+    .query('contacto')
     .map((r) => r.title)
     .sort()
 
@@ -47,7 +47,7 @@ describe('sincronización entre dos equipos (carpeta compartida)', () => {
     const { a, b, remote } = await twoDevices()
 
     // A conecta el destino vacío y sube su bóveda.
-    a.vault.data.create('cliente', { [nombre(a.vault).id]: 'Acme' })
+    a.vault.data.create('contacto', { [nombre(a.vault).id]: 'Acme' })
     a.sync.configureFolder(remote)
     await a.sync.sync()
     expect(a.sync.status()).toMatchObject({ phase: 'idle', pending: false, kind: 'folder' })
@@ -60,8 +60,8 @@ describe('sincronización entre dos equipos (carpeta compartida)', () => {
 
     // A añade un cliente con un archivo y cierra: se sube todo.
     const file = a.vault.data.importBuffer('logo.png', Buffer.from('imagen del logo'))
-    const adj = a.vault.data.createField('cliente', { label: 'Logo', type: 'files' })
-    a.vault.data.create('cliente', { [nombre(a.vault).id]: 'Beta', [adj.id]: [file] })
+    const adj = a.vault.data.createField('contacto', { label: 'Logo', type: 'files' })
+    a.vault.data.create('contacto', { [nombre(a.vault).id]: 'Beta', [adj.id]: [file] })
     expect(a.sync.status().pending).toBe(true)
     await a.sync.beforeClose()
     expect(a.sync.status().pending).toBe(false)
@@ -72,9 +72,9 @@ describe('sincronización entre dos equipos (carpeta compartida)', () => {
     expect(b.vault.data.files.read(file.id).toString()).toBe('imagen del logo')
 
     // Los dos cambian sin sincronizar entre medias: se juntan, sin conflicto (D-125).
-    a.vault.data.create('cliente', { [nombre(a.vault).id]: 'Desde A' })
+    a.vault.data.create('contacto', { [nombre(a.vault).id]: 'Desde A' })
     await a.sync.sync()
-    b.vault.data.create('cliente', { [nombre(b.vault).id]: 'Desde B' })
+    b.vault.data.create('contacto', { [nombre(b.vault).id]: 'Desde B' })
     await b.sync.sync()
     expect(b.sync.status()).toMatchObject({ phase: 'idle', conflict: null })
     await a.sync.sync()
@@ -87,11 +87,11 @@ describe('sincronización entre dos equipos (carpeta compartida)', () => {
   it('al pasar del formato anterior con cambios sin subir, junta los dos sin preguntar (D-126)', async () => {
     const { a, b, remote } = await twoDevices()
     a.sync.configureFolder(remote)
-    a.vault.data.create('cliente', { [nombre(a.vault).id]: 'Nube' })
+    a.vault.data.create('contacto', { [nombre(a.vault).id]: 'Nube' })
     await a.sync.sync()
     // B venía del formato 1 con cambios sin subir.
     b.sync.configureFolder(remote)
-    b.vault.data.create('cliente', { [nombre(b.vault).id]: 'Local' })
+    b.vault.data.create('contacto', { [nombre(b.vault).id]: 'Local' })
     b.vault.sqlite
       .prepare(
         "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('sync.state', ?, '')",
@@ -151,7 +151,7 @@ describe('copias de seguridad', () => {
     expect(list.find((b) => b.name === name)).toMatchObject({ local: true, remote: true })
 
     // Restaurar devuelve la bóveda a ese momento (y se reabre: misma clave).
-    a.vault.data.create('cliente', { [nombre(a.vault).id]: 'Después de la copia' })
+    a.vault.data.create('contacto', { [nombre(a.vault).id]: 'Después de la copia' })
     expect(await sync.restoreBackup(name)).toBe('reopened')
     expect(titles(a.vault)).toEqual([])
     // Lo actual quedó guardado antes de restaurar.

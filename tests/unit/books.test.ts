@@ -121,7 +121,7 @@ describe('biblioteca (D-123)', () => {
 
   it('solo guarda posiciones y ratos de libros (no de otros registros ni de la papelera)', async () => {
     const { vault, books, addBook } = await setup()
-    const client = vault.data.create('cliente', {}, { title: 'Acme' })
+    const client = vault.data.create('contacto', {}, { title: 'Acme' })
     const p = { location: '1', fraction: 0.1, page: 1, pages: 10, chapter: null }
     expect(() => books.setProgress({ recordId: client.id, ...p })).toThrow()
     const b = addBook('Fundación')
@@ -243,8 +243,8 @@ describe('biblioteca (D-123)', () => {
     const book = a.data.importBuffer('grande.pdf', Buffer.from(`libro ${big}`))
     a.data.create(BOOK_ENTITY, { [field('archivo')]: [book] }, { title: 'Grande' })
     const video = a.data.importBuffer('video.mp4', Buffer.from(`video ${big}`))
-    const docField = a.data.listFields('documento').find((f) => f.key === 'archivos')!.id
-    a.data.create('documento', { [docField]: [video] }, { title: 'Vídeo' })
+    const docField = a.data.listFields('tarea').find((f) => f.key === 'adjuntos')!.id
+    a.data.create('tarea', { [docField]: [video] }, { title: 'Vídeo' })
     const syncA = new SyncService(a, { hostname: 'portatil', openBrowser: () => {} })
     syncA.configureFolder(remote)
     await syncA.sync()

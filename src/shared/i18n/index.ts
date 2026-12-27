@@ -48,8 +48,8 @@ export function t(es: string, vars?: Record<string, string | number>): string {
 }
 
 /**
- * Traducción con contexto, para palabras con dos sentidos («Beneficio»: ángulo creativo o
- * margen en Facturación). Busca primero «contexto|texto» y si no, el texto solo.
+ * Traducción con contexto, para palabras con dos sentidos («Título»: el de un registro o el
+ * de un apartado del texto). Busca primero «contexto|texto» y si no, el texto solo.
  */
 export function tc(ctx: string, es: string, vars?: Record<string, string | number>): string {
   const key = `${ctx}|${es}`

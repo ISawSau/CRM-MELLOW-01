@@ -5,15 +5,14 @@ import { t } from '@shared/i18n'
 import { call, IpcCallError } from '../lib/ipc'
 import { Alert } from '../ui/Alert'
 import { useToast } from '../ui/Toast'
-import { BriefTemplatesPanel } from './BriefTemplatesSettings'
 import { CollectionForm } from './CollectionsSettings'
 import { FieldsEditor } from './FieldsSettings'
 
-type Tab = 'campos' | 'plantillas' | 'coleccion'
+type Tab = 'campos' | 'coleccion'
 
 /**
- * Ajustes de una sección (Notas, Clientes, Briefs, una colección…): sus campos y, según la
- * sección, sus plantillas o el nombre de la colección. Se abren desde la propia sección.
+ * Ajustes de una sección (Notas, Tareas, una colección…): sus campos y, si es una colección,
+ * su nombre. Se abren desde la propia sección.
  */
 export function SectionSettings({ entity, onClose }: { entity: EntityInfo; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('campos')
@@ -31,7 +30,6 @@ export function SectionSettings({ entity, onClose }: { entity: EntityInfo; onClo
 
   const tabs: [Tab, string][] = [
     ['campos', 'Campos'],
-    ...(entity.id === 'brief' ? ([['plantillas', 'Plantillas']] as [Tab, string][]) : []),
     ...(entity.custom ? ([['coleccion', 'Colección']] as [Tab, string][]) : []),
   ]
   const singular = entity.singular
@@ -91,7 +89,6 @@ export function SectionSettings({ entity, onClose }: { entity: EntityInfo; onClo
               <FieldsEditor entity={entity.id} />
             </>
           )}
-          {tab === 'plantillas' && <BriefTemplatesPanel />}
           {tab === 'coleccion' && (
             <>
               <p className="muted">

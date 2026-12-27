@@ -234,7 +234,7 @@ describe('traer la bóveda desde Google Drive (D-101)', () => {
     const g = google()
     const pc = new VaultService({ kdf: TEST_KDF, hostname: 'portatil' })
     const { status } = await pc.create(tempDir(), 'boveda', 'contraseña larga')
-    const client1 = pc.data.create('cliente', {}, { title: 'Desde el PC' })
+    const client1 = pc.data.create('contacto', {}, { title: 'Desde el PC' })
     const sync = new SyncService(pc, {
       hostname: 'portatil',
       openBrowser: g.openBrowser,
