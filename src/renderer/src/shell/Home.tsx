@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { FinanceCard } from '../finance/FinanceCard'
 import { ReadingCard } from '../books/ReadingStats'
 import { useState } from 'react'
 import { parseFieldConfig, type FieldDef } from '@shared/data/fields'
@@ -113,6 +114,8 @@ function HomeCardView({ id, onNavigate }: { id: HomeCard; onNavigate: (s: string
       return <ReadingCard onNavigate={onNavigate} />
     case 'tareas':
       return <TasksCard onNavigate={onNavigate} />
+    case 'finanzas':
+      return <FinanceCard onNavigate={onNavigate} />
     case 'notas':
       return <NotesCard onNavigate={onNavigate} />
   }

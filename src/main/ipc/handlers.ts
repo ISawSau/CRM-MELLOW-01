@@ -15,6 +15,8 @@ import type { SyncService } from '../sync/sync-service'
 import { createDataHandlers } from './data-handlers'
 import { createBooksHandlers } from './books-handlers'
 import type { BooksService } from '../books/books-service'
+import type { FinanceService } from '../finance/finance-service'
+import { createFinanceHandlers } from './finance-handlers'
 import type { UpdateService } from '../updates'
 import { createSyncHandlers } from './sync-handlers'
 import type { IpcHandlers } from './run'
@@ -26,6 +28,7 @@ export interface HandlerDeps {
   sync: SyncService
   updates: UpdateService
   books: BooksService
+  finance: FinanceService
   /** Dirección del marco aislado de los ebooks (D-123). */
   readerUrl: () => string
   /** Sube lo pendiente y bloquea (bloqueo manual y automático). */
@@ -48,6 +51,7 @@ export function createHandlers({
   sync,
   updates,
   books,
+  finance,
   readerUrl,
   lockWithSync,
   platform,
@@ -245,5 +249,6 @@ export function createHandlers({
     ...createDataHandlers(vault, platform),
     ...createSyncHandlers(sync, platform),
     ...createBooksHandlers(books, readerUrl, platform),
+    ...createFinanceHandlers(finance, platform),
   }
 }

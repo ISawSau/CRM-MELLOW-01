@@ -20,6 +20,16 @@ import { filterSchema, sortSchema, VIEW_KINDS, type View } from './data/views'
 import { notifySettingsSchema, type NotifySettings } from './notify'
 import { updateSettingsSchema, type UpdateSettings, type UpdateStatus } from './updates'
 import {
+  financeSettingsSchema,
+  monthSchema,
+  movementSchema,
+  SCOPES,
+  type FinanceSettings,
+  type FinanceSummary,
+  type MonthDetail,
+  type Movement,
+} from './finance'
+import {
   bookProgressSchema,
   readerPrefsSchema,
   readingGoalSchema,
@@ -357,6 +367,19 @@ export const ipcSchemas = {
     rate: z.number().min(0.5).max(2.5).default(1),
   }),
   'books:stopSpeaking': z.void(),
+  'finance:summary': z.object({ scope: z.enum(SCOPES).nullable().default(null) }),
+  'finance:month': z.object({
+    month: monthSchema,
+    scope: z.enum(SCOPES).nullable().default(null),
+  }),
+  'finance:save': movementSchema,
+  'finance:remove': z.object({ id: movementSchema.shape.id }),
+  'finance:setDone': z.object({ month: monthSchema, done: z.boolean() }),
+  'finance:addFixed': z.object({ month: monthSchema }),
+  'finance:settings': z.void(),
+  'finance:setSettings': financeSettingsSchema,
+  'finance:refreshRates': z.void(),
+  'finance:exportCsv': z.void(),
 } as const
 
 export interface IpcOutputs {
@@ -477,6 +500,17 @@ export interface IpcOutputs {
   /** dicha, cortada o que no hay voz (sin motor de voz instalado). */
   'books:speak': 'done' | 'stopped' | 'none'
   'books:stopSpeaking': void
+  'finance:summary': FinanceSummary
+  'finance:month': MonthDetail
+  'finance:save': Movement
+  'finance:remove': void
+  'finance:setDone': void
+  'finance:addFixed': number
+  'finance:settings': FinanceSettings
+  'finance:setSettings': FinanceSettings
+  /** Ha llegado algún tipo de cambio que faltaba. */
+  'finance:refreshRates': boolean
+  'finance:exportCsv': string | null
 }
 
 export type IpcChannel = keyof typeof ipcSchemas
@@ -495,5 +529,7 @@ export interface IpcEvents {
   'google:changed': GoogleLoginStatus
   /** Ha cambiado la posición, un rato de lectura o el objetivo (biblioteca). */
   'books:changed': null
+  /** Ha cambiado algo de Finanzas. */
+  'finance:changed': null
 }
 export type IpcEvent = keyof IpcEvents

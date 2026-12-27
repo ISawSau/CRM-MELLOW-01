@@ -1,4 +1,5 @@
 import { useNarrow } from '../lib/use-narrow'
+import { FinancePage } from '../finance/FinancePage'
 import { ResumeReading } from '../books/current'
 import { LibraryPage } from '../books/LibraryPage'
 import { MobileTabBar, MobileTopBar } from './MobileBars'
@@ -247,6 +248,8 @@ function ShellInner({ status }: { status: VaultStatus }) {
               openRecordId={openRecord}
               onOpenRecord={setOpenRecord}
             />
+          ) : current.id === 'finanzas' ? (
+            <FinancePage />
           ) : current.id === 'papelera' ? (
             <TrashPage />
           ) : current.id === 'ajustes' ? (
