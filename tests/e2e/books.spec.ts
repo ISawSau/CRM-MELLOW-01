@@ -227,6 +227,24 @@ test('lector a fondo: nota al pie, saltar y volver, buscar y la página sin tapa
   await expect.poll(heading).toBe('Capítulo 1')
 })
 
+test('cerrar y reabrir enseguida no retrocede', async () => {
+  await page.getByTestId('reader-slider').fill('0')
+  await expect(page.getByTestId('reader-page')).toHaveText(/^Página 1 de/)
+  await page.waitForTimeout(700)
+  await page.getByTestId('reader-next').click()
+  await expect(page.getByTestId('reader-page')).toHaveText(/^Página 2 de/)
+  // Sin dar tiempo a que se guarde ni a que la biblioteca se entere.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('[data-testid="reader-close"]')!.click()
+    setTimeout(
+      () => document.querySelector<HTMLElement>('[data-testid="continue-button"]')!.click(),
+      0,
+    )
+  })
+  await chapterFrame()
+  await expect(page.getByTestId('reader-page')).toHaveText(/^Página 2 de/, { timeout: 20_000 })
+})
+
 test('más personalización y «El mío»', async () => {
   await page.getByTestId('reader-settings').click()
   const width = () =>

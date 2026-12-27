@@ -14,6 +14,7 @@ import {
   readerFormatOf,
   savedLook,
   type ReaderFormat,
+  type BookProgress,
   type ReaderPrefs,
 } from '@shared/books'
 import { formatNumber } from '@shared/format'
@@ -164,6 +165,9 @@ function Stepper({
   )
 }
 
+/** Lo último que se está guardando: abrir otro libro (o el mismo) espera a que acabe. */
+let saving: Promise<unknown> = Promise.resolve()
+
 /**
  * Lector a pantalla completa (D-123), pensado primero para el móvil: toca a los lados para
  * pasar página (o desliza), en el centro para ver u ocultar los controles; en el ordenador,
@@ -197,12 +201,13 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
   const [speaking, setSpeaking] = useState<null | 'on' | 'pause'>(null)
   const speaker = useRef<Speaker | null>(null)
   const rate = useRef(prefs.voiceRate)
-  // La posición con la que se abrió (no cambia mientras se lee).
-  const [start] = useState(() => book.progress)
+  // La posición con la que se abrió (no cambia mientras se lee). La da el motor: la de la
+  // biblioteca puede ser de antes de la última página si se reabre enseguida (D-137).
+  const [start, setStart] = useState<BookProgress | null | undefined>(undefined)
 
   const saveProgress = useCallback(
     (l: FrameLocation) =>
-      call('books:setProgress', {
+      (saving = call('books:setProgress', {
         recordId: book.id,
         location: l.cfi,
         fraction: l.fraction,
@@ -211,13 +216,19 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
         chapter: l.chapter?.slice(0, 300) ?? null,
       })
         .then(() => qc.invalidateQueries({ queryKey: ['books', 'progress'] }))
-        .catch(() => {}),
+        .catch(() => {})),
     [book.id, qc],
   )
 
   // Abrir: estado «Leyendo», modo lectura del sistema y el rato de lectura.
   useEffect(() => {
-    void call('books:open', { recordId: book.id }).catch(() => {})
+    let closed = false
+    void saving
+      .then(() => call('books:open', { recordId: book.id }))
+      .then(
+        (p) => !closed && setStart(p),
+        () => !closed && setStart(book.progress),
+      )
     const tr = new ReadingTracker(book.id)
     tracker.current = tr
     const onResize = () => setWide(window.innerWidth >= 900)
@@ -238,6 +249,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', onHidden)
     return () => {
+      closed = true
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', onHidden)
@@ -246,6 +258,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
       void tr.stop().then(() => qc.invalidateQueries({ queryKey: ['books'] }))
       tracker.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `book.progress` solo si falla
   }, [book.id, qc, saveProgress])
 
   useEffect(() => {
@@ -531,7 +544,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
               {t('Volver a la biblioteca')}
             </button>
           </div>
-        ) : !local.data ? (
+        ) : !local.data || start === undefined ? (
           <div className="reader-error" role="status" data-testid="reader-fetching">
             <p>{t('Bajando el libro…')}</p>
           </div>
