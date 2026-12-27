@@ -6,9 +6,12 @@ import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   READER_FONTS,
+  READER_FORMATS,
   READER_THEMES,
   bookFormat,
   isDarkReaderTheme,
+  readerFormatOf,
+  type ReaderFormat,
   type BookProgress,
   type ReaderPrefs,
 } from '@shared/books'
@@ -44,12 +47,17 @@ const THEME_LABELS: Record<ReaderPrefs['theme'], string> = {
   negro: 'Negro',
 }
 const FONT_LABELS: Record<ReaderPrefs['font'], string> = {
+  clasica: 'Clásica',
   libro: 'La del libro',
   literata: 'Literata',
   serif: 'Con remates',
   atkinson: 'Muy legible',
   sans: 'Sin remates',
   dislexia: 'Para dislexia',
+}
+const FORMAT_LABELS: Record<ReaderFormat, string> = {
+  clasico: 'Clásico',
+  anterior: 'El de antes',
 }
 const MARGIN_LABELS = ['Estrechos', 'Normales', 'Anchos', 'Muy anchos']
 const WEIGHT_LABELS = ['Normal', 'Más gruesa', 'Negrita']
@@ -543,6 +551,23 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
               />
             ) : (
               <div className="reader-settings">
+                <div className="reader-row">
+                  <span>{t('Formato')}</span>
+                  <div className="segmented" role="radiogroup" aria-label={t('Formato')}>
+                    {(Object.keys(READER_FORMATS) as ReaderFormat[]).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        role="radio"
+                        aria-checked={readerFormatOf(prefs) === f}
+                        data-testid={`reader-format-${f}`}
+                        onClick={() => setPrefs(READER_FORMATS[f])}
+                      >
+                        {t(FORMAT_LABELS[f])}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="reader-themes" role="radiogroup" aria-label={t('Tema')}>
                   {READER_THEMES.map((th) => (
                     <button

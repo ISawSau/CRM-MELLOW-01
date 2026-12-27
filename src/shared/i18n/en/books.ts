@@ -115,4 +115,9 @@ export const books: Record<string, string> = {
   'Letra más pequeña': 'Smaller text',
   'Letra más grande': 'Larger text',
   'Letra al {n} %': 'Text at {n}%',
+
+  // Formato clásico (D-135)
+  Clásico: 'Classic',
+  'El de antes': 'Previous',
+  Clásica: 'Classic',
 }

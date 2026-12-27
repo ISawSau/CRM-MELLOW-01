@@ -120,6 +120,32 @@ test('el lector de ebooks va aislado y se lee con las flechas', async () => {
     }),
   ).toEqual({ api: 'undefined', dom: 'bloqueado', origin: 'crm-reader://reader' })
 
+  // Por defecto, el formato clásico (D-135): una sola página, papel y la letra clásica.
+  const layout = () =>
+    frame.evaluate(() => {
+      const v = document.querySelector('foliate-view') as unknown as {
+        renderer: HTMLElement
+      }
+      return v.renderer.getAttribute('max-column-count')
+    })
+  expect(await layout()).toBe('1')
+  await expect
+    .poll(async () =>
+      (await chapterFrame()).evaluate(() => getComputedStyle(document.body).fontFamily),
+    )
+    .toContain('CRM Tinos')
+  await page.getByTestId('reader-settings').click()
+  await expect(page.getByTestId('reader-format-clasico')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('reader-theme-papel')).toHaveAttribute('aria-checked', 'true')
+  // «El de antes»: los colores de la app, la letra del libro y dos páginas si caben.
+  await page.getByTestId('reader-format-anterior').click()
+  await expect(page.getByTestId('reader-theme-app')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('reader-font-libro')).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(layout).toBe('2')
+  await page.getByTestId('reader-format-clasico').click()
+  await expect.poll(layout).toBe('1')
+  await page.keyboard.press('Escape')
+
   // Una letra que va con la app (D-124) se carga también en crm-reader://.
   await page.getByTestId('reader-settings').click()
   await page.getByTestId('reader-font-literata').click()

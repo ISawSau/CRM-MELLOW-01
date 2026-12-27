@@ -276,7 +276,8 @@ function applyStyle(s: FrameStyle): void {
   r.setAttribute('flow', s.flow)
   r.setAttribute('gap', `${s.gap}%`)
   r.setAttribute('margin', '32px')
-  r.setAttribute('max-inline-size', '720px')
+  // Líneas de unas 75-80 letras, como un libro impreso, sea cual sea el tamaño (D-135).
+  r.setAttribute('max-inline-size', `${Math.max(400, Math.round(34 * 16 * (s.fontSize / 100)))}px`)
   r.setAttribute('max-column-count', String(s.maxColumns))
   r.setAttribute('animated', '')
   r.setStyles?.(css(s))
