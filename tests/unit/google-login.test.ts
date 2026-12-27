@@ -89,7 +89,7 @@ describe('inicio de sesión con Google', () => {
     expect(logins.status()).toEqual({ pending: false, authUrl: null })
     // La página del navegador manda volver a la app, con el botón en Android.
     await until(() => page.length > 0)
-    expect(page).toContain('Vuelve a CRM Mellow para terminar')
+    expect(page).toContain('Vuelve a Mellow Reader para terminar')
     expect(page).toContain('href="intent://volver#Intent;scheme=cc.yellowmellow.crm;end"')
   })
 

@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.21 · 27 de diciembre de 2026
+Versión 0.22 · 27 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -90,7 +90,7 @@ Comportamiento:
 - `vault.json` guarda la versión de esquema. Una versión antigua de la app se niega a abrir una bóveda con esquema más nuevo, para evitar corrupción.
 - Pasar la carpeta a un USB o disco externo funciona siempre como método manual, aunque no haya sincronización con Drive.
 - En un equipo o móvil nuevo, «Traer desde Google Drive» baja la bóveda sincronizada (cifrada) y se desbloquea con la contraseña de siempre. En Android la bóveda vive en la carpeta privada de la app y no se copia en las copias de seguridad de Android (D-101).
-- Conectar con Google (traer la bóveda o conectar Drive) es un trabajo del motor: la pantalla muestra cada paso (iniciar sesión, conectar, buscar la bóveda, descargarla con su avance), se puede cancelar y se retoma si la interfaz se recarga. Si el navegador no consigue volver a la app, se pega la dirección a la que Google lo ha llevado (http://127.0.0.1:…). En Android, mientras dura, un servicio en primer plano con su aviso evita que el sistema congele la app y le corte la red al pasar al navegador; la página de Google tiene un botón «Volver a CRM Mellow» (D-118).
+- Conectar con Google (traer la bóveda o conectar Drive) es un trabajo del motor: la pantalla muestra cada paso (iniciar sesión, conectar, buscar la bóveda, descargarla con su avance), se puede cancelar y se retoma si la interfaz se recarga. Si el navegador no consigue volver a la app, se pega la dirección a la que Google lo ha llevado (http://127.0.0.1:…). En Android, mientras dura, un servicio en primer plano con su aviso evita que el sistema congele la app y le corte la red al pasar al navegador; la página de Google tiene un botón «Volver a Mellow Reader» (D-118).
 
 ---
 
@@ -223,7 +223,7 @@ Tabla genérica de vínculos (campo de relación, id de origen, id de destino, p
 - Pantalla de contraseña con una animación ASCII a la derecha (gravedad como en yellowmellow.cc, el ojo o la cerradura; elegible en Ajustes, D-096). Por defecto, una distinta cada vez; en el móvil va encima del formulario y se oculta con el teclado abierto (D-119).
 - **Perfil:** un bloque de Ajustes con nombre, foto, moneda y zona horaria. La foto se reduce a 256 px y va dentro de la base de datos cifrada; la zona horaria decide qué es «hoy».
 - **Inicio:** cuatro tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Tareas de hoy y atrasadas, Este mes (finanzas) y Notas recientes y fijadas.
-- **Barra lateral:** Inicio y Biblioteca; Tareas, Notas, Contactos y Finanzas; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
+- **Barra lateral:** Inicio y Biblioteca; Tareas, Notas, Contactos, Finanzas y Noticias; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
 
 ### 7.2 Biblioteca y lector (fase 15)
 
@@ -283,7 +283,17 @@ Para saber cada mes cuánto ha entrado, cuánto ha salido y cuánto se ha aparta
 - Importes en céntimos enteros, nunca en coma flotante. Los totales se calculan a partir de los movimientos.
 - Exportar a CSV. El colchón, el simulador y la inversión quedan para la fase 19, cuando el usuario empiece a invertir.
 
-### 7.6 Ajustes
+### 7.6 Noticias (fase 18)
+
+Titulares de bolsa, oro y plata, bancos centrales, inflación, deuda y materias primas, en una lista de la más nueva a la más antigua.
+
+- **Marcas según la escuela austriaca:** peligro (rojo: bajan los tipos, se crea dinero, controles de precios, expropiaciones, rescates), atención (ámbar: suben los tipos, inflación, deuda, impuestos, aranceles, dinero digital del banco central, recesión), buena señal (verde) e informativa. Cada marca explica su motivo en una frase.
+- **Reglas a la vista, no una IA:** se mira el titular. En las decisiones de la Fed y el BCE se abre la nota oficial para saber si suben, bajan o mantienen. Lo que solo se comenta («podría bajar») no llega a rojo.
+- **Fuentes:** los canales RSS públicos del BCE, la Fed, el Banco de Inglaterra, Investing.com, Expansión, Instituto Juan de Mariana, The Cobden Centre y AIER, sin claves. Cada una se puede apagar. No se envía nada del usuario.
+- Se guardan el titular y el enlace, nunca el artículo, que se abre en el navegador. Se borran a los 60 días y no se sincronizan.
+- Filtros por nivel y por tema. Informa; no recomienda comprar ni vender.
+
+### 7.7 Ajustes
 
 Perfil (nombre, foto, moneda y zona horaria) · bóveda · seguridad (contraseña, autobloqueo, clave de recuperación; en el móvil, cuánto sigue desbloqueada tras salir de la app, D-130) · barra inferior del móvil (qué secciones y en qué orden, D-129) · sincronización y copias · apariencia (selector de temas con los predefinidos claro y oscuro, temas propios creados y editados desde la app, densidad compacta o cómoda) · campos, etiquetas, estados y pipelines · versiones nuevas: aviso al abrir la bóveda y cada hora, «Buscar ahora» y «Actualizar» desde la app con la huella SHA-256 comprobada (Windows, AppImage, .pacman con su comando y Android; D-114, D-120).
 
@@ -329,7 +339,7 @@ Cada fase termina con algo que funciona, tests y build verificado en Windows y L
 | 15. Biblioteca y lector | Libros en PDF y ebook cifrados en la bóveda, lector pensado para el móvil con apariencia a tu gusto, posición sincronizada, ratos de lectura, racha y objetivo anual (D-123). |
 | 16. Limpieza | Fuera todo lo de media buying, clientes, facturación, informes, Gmail y herramientas (fases 2 a 4, 6 a 11 y 14), con copia de seguridad antes. Se quedan biblioteca, tareas, notas, contactos y colecciones (D-136). |
 | 17. Lector a fondo | Abrir en el libro que se está leyendo, buscar en el libro, notas al pie sin perder la página, volver tras un salto, lectura en voz alta, colecciones y series, y más personalización. |
-| 18. Finanzas | Movimientos, resumen e historial de cada mes, aviso mensual y objetivo de ahorro. |
+| 18. Finanzas | Movimientos, resumen e historial de cada mes, aviso mensual y objetivo de ahorro (D-138). Noticias de bolsa, oro y bancos centrales marcadas según la escuela austriaca (D-139). |
 | 19. Inversión | Colchón, simulador, cartera e impuestos. Cuando el usuario empiece a invertir. |
 
 Hasta la fase 5, el traslado entre ordenadores se hace copiando la carpeta de la bóveda manualmente.
@@ -338,5 +348,4 @@ Hasta la fase 5, el traslado entre ordenadores se hace copiando la carpeta de la
 
 ## 10. Cuestiones abiertas
 
-- **Nombre nuevo de la app:** ya no es un CRM; lo elige el usuario entre las propuestas. Los identificadores internos (`cc.yellowmellow.crm`, el nombre del paquete y la carpeta de Drive) no cambian, para que se actualice encima de la instalada.
 - **Fase 19:** meses de colchón, reparto e impuestos (la app se usa con una LLC). Hay que comprobarlo en fuentes oficiales antes de programarlo.

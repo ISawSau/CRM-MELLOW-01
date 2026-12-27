@@ -1394,3 +1394,23 @@ Tercera parte del rediseño (D-136). El usuario quiere un aviso cada mes para ap
 - **El documento de finanzas del usuario no se sube al repositorio:** es público y tenía datos personales.
 - **Tests:** sumas en céntimos, dueños, fijos en meses cortos, aviso, tipos de cambio con y sin red, CSV y la pantalla entera.
 - **Una sola entrega:** la 0.21 no llegó a publicarse (el fallo de arriba) y la 0.22 iba detrás; las tres salen juntas en la 0.23.0.
+
+### D-139 · Noticias marcadas según la escuela austriaca (v0.24.0)
+
+El usuario pide una lista de noticias de bolsa, oro y parecidos, por novedad, con el peligro marcado según la escuela austriaca («si el gobierno empieza a bajar el tipo de interés de forma artificial, que salga en rojo»).
+
+- **Reglas propias, no una IA:** una IA de pago rompe el «cero costes» y una local no cabe en el móvil. Las reglas son rápidas, funcionan sin conexión, se prueban con tests y explican su motivo. A cambio pueden equivocarse, y la pantalla lo dice.
+- **La marca se calcula al leer,** no se guarda: mejorar una regla vale también para las noticias que ya estaban.
+- **Notas oficiales:** «Federal Reserve issues FOMC statement» y «Monetary policy decisions» no dicen qué se ha decidido, así que se abre la nota, solo en la web del propio banco, y se busca «decided to lower / raise / maintain». Comprobado con las de la Fed de septiembre de 2025 (baja), octubre de 2026 (mantiene) y diciembre de 2026 (sube), y las del BCE de junio de 2025 (baja) y diciembre de 2026 (sube). El de Inglaterra lo pone en el titular.
+- **Subir los tipos va en ámbar, no en verde:** frena el crédito artificial, pero saca a la luz las malas inversiones y puede haber caídas.
+- **Fuentes:** comprobadas el 27/12/2026. Fuera: mises.org, Libre Mercado, elEconomista, CNBC y SchiffGold, que rechazan a los lectores automáticos (403); Mises Hispano y Oro y Finanzas, sin noticias desde hace años. Cinco Días queda pendiente: la red del entorno de desarrollo bloquea `feeds.elpais.com` y no se ha podido probar desde la app.
+- **Tabla `news_items` fuera de la sincronización:** cada equipo baja los titulares; subirlos a Drive sería gastar datos en algo público.
+- **Sin `\p{…}` en el motor:** el Node de Android no trae ICU y no arrancaría. Un test nuevo lo vigila.
+- **Lectura del RSS:** solo se buscan `<item>` con titular, enlace https y fecha; no se interpreta el XML (ni DTD ni entidades externas).
+
+### D-140 · La app se llama Mellow Reader (v0.24.0)
+
+Lo elige el usuario: ya no es un CRM.
+
+- **Cambia lo que se ve:** ventana, menú, accesos directos, nombre en Android, textos y nombre de los instaladores (`Mellow-Reader-…`). Las versiones ya instaladas encuentran la nueva porque buscan el archivo por su final, no por el nombre.
+- **No cambia lo interno:** `cc.yellowmellow.crm`, el paquete `crm-mellow` y su comando, la carpeta de configuración `CRM-Mellow`, el formato de la bóveda, las claves derivadas, la carpeta de Drive («CRM Mellow · …») y el repositorio. Cambiarlo instalaría una segunda app o dejaría de encontrar los datos.

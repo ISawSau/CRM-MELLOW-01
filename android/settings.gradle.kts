@@ -1,4 +1,4 @@
-// App de Android de CRM Mellow (D-101). Se compila con scripts/compilar-android.sh.
+// App de Android de Mellow Reader (D-101). Se compila con scripts/compilar-android.sh.
 pluginManagement {
     repositories {
         google()

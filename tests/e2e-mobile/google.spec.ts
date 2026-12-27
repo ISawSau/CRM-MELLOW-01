@@ -70,7 +70,7 @@ async function addressBar(url: string): Promise<string> {
 }
 
 async function pasteAddress(url: string) {
-  await page.getByText('¿El navegador no vuelve a CRM Mellow?').click()
+  await page.getByText('¿El navegador no vuelve a Mellow Reader?').click()
   await page.getByTestId('google-paste').fill(url)
   await page.getByTestId('google-paste-submit').click()
 }
@@ -137,7 +137,7 @@ test('traer desde Drive: el navegador vuelve solo y la página ofrece volver a l
   const browserTab = await context.newPage()
   await browserTab.goto(await authUrl())
   await expect(browserTab.getByRole('heading', { name: 'Conectado' })).toBeVisible()
-  await expect(browserTab.getByRole('link', { name: 'Volver a CRM Mellow' })).toHaveAttribute(
+  await expect(browserTab.getByRole('link', { name: 'Volver a Mellow Reader' })).toHaveAttribute(
     'href',
     /^intent:\/\/volver#Intent;scheme=cc\.yellowmellow\.crm;package=cc\.yellowmellow\.crm;end$/,
   )

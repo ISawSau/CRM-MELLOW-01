@@ -1,4 +1,4 @@
-# CRM Mellow
+# Mellow Reader
 
 [English](README.md) · **Español**
 
@@ -13,6 +13,7 @@ La interfaz está en español de España y en inglés británico; el idioma se e
 - **Biblioteca y lector de libros:** PDF, EPUB, MOBI, AZW3, FB2 y CBZ (sin DRM), cifrados y sincronizados con el móvil. Lector a pantalla completa pensado para el móvil (toques o deslizar, botones de volumen, temas, letras legibles hasta el 400 %, PDF escaneados más nítidos), vuelves donde lo dejaste en cualquier equipo, racha y objetivo anual. Los ebooks se abren en un marco aislado que no puede ejecutar los scripts del libro ni llegar a la app.
 - **Tareas** con tablero, listas, calendario, repeticiones y listas de comprobación; **notas** con formato y **contactos**.
 - **Finanzas:** ingresos, gastos y ahorro por meses, con un aviso mensual, historial y cambio de moneda del BCE.
+- **Noticias:** bolsa, oro y bancos centrales, con el peligro marcado según la escuela austriaca y su porqué.
 - **Tus propias colecciones** con los campos que quieras, vistas guardadas (tabla, lista, kanban, calendario y galería), filtros, fórmulas, deshacer y papelera.
 - **Sincronización entre equipos** con tu propio Google Drive o cualquier carpeta sincronizada: solo viajan los cambios (paquetes pequeños y cifrados), lo que cambias en dos equipos a la vez se junta y se sincroniza sola a los pocos segundos de cada cambio. Con copias de seguridad automáticas.
 - **Personalización:** editor de temas, tarjetas de Inicio configurables, iconos de las secciones y barra inferior del móvil.
@@ -21,7 +22,7 @@ La interfaz está en español de España y en inglés británico; el idioma se e
 
 - Todo vive en la carpeta de la bóveda que elijas. La base de datos es SQLite cifrada con SQLCipher 4 y los archivos adjuntos van cifrados con AES-256-GCM. La contraseña pasa por Argon2id y hay una clave de recuperación por si la olvidas.
 - Los tokens de Google solo se guardan dentro de la base de datos cifrada.
-- Sin telemetría. Las únicas conexiones son a Google (si conectas Drive), al BCE (si apuntas algo en otra moneda) y, salvo que lo desactives, una consulta a los Releases de GitHub de este repositorio para saber si hay versión nueva.
+- Sin telemetría. Las únicas conexiones son a Google (si conectas Drive), al BCE (si apuntas algo en otra moneda), a los medios de la sección Noticias (si la abres) y, salvo que lo desactives, una consulta a los Releases de GitHub de este repositorio para saber si hay versión nueva.
 - Electron endurecido: aislamiento de contexto, sandbox, sin Node en la interfaz, CSP estricta y los enlaces externos se abren en tu navegador.
 
 ## Instalar
@@ -30,10 +31,10 @@ Descarga el archivo de tu sistema en **[Releases](https://github.com/ISawSau/CRM
 
 | Sistema | Archivo | Cómo |
 |---|---|---|
-| Windows 10/11 | `CRM-Mellow-<versión>-windows-x64-instalador.exe` | Doble clic y sigue el asistente. No está firmado (firmarlo cuesta dinero): si aparece «Windows protegió su PC», pulsa _Más información → Ejecutar de todas formas_. |
-| Arch Linux | `CRM-Mellow-<versión>-linux-x64.pacman` | `sudo pacman -U CRM-Mellow-<versión>-linux-x64.pacman` |
-| Otros Linux | `CRM-Mellow-<versión>-linux-x86_64.AppImage` | Dale permiso de ejecución y ábrelo. |
-| Android 10+ (arm64) | `CRM-Mellow-<versión>-android-arm64.apk` | Ábrelo en el móvil y permite instalar apps desde el navegador. Pensada para GrapheneOS: no necesita Google Play Services. |
+| Windows 10/11 | `Mellow-Reader-<versión>-windows-x64-instalador.exe` | Doble clic y sigue el asistente. No está firmado (firmarlo cuesta dinero): si aparece «Windows protegió su PC», pulsa _Más información → Ejecutar de todas formas_. |
+| Arch Linux | `Mellow-Reader-<versión>-linux-x64.pacman` | `sudo pacman -U Mellow-Reader-<versión>-linux-x64.pacman` |
+| Otros Linux | `Mellow-Reader-<versión>-linux-x86_64.AppImage` | Dale permiso de ejecución y ábrelo. |
+| Android 10+ (arm64) | `Mellow-Reader-<versión>-android-arm64.apk` | Ábrelo en el móvil y permite instalar apps desde el navegador. Pensada para GrapheneOS: no necesita Google Play Services. |
 
 `SHA256SUMS.txt` sirve para comprobar las descargas. Para actualizar, instala la versión nueva encima: tus datos están en la bóveda, nunca en la app.
 
@@ -100,4 +101,4 @@ Es una herramienta personal que se comparte tal cual. Los fallos y las sugerenci
 
 Las licencias de los tipos de letra están en [`build/licencias/`](build/licencias/LEEME.txt).
 
-CRM Mellow no está afiliado a Google ni cuenta con su respaldo.
+Mellow Reader no está afiliado a Google ni cuenta con su respaldo.

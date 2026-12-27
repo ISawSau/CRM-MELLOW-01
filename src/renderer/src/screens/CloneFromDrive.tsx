@@ -135,7 +135,7 @@ export function CloneFromDrive({ onDone }: { onDone: () => void }) {
             <>
               <p className="muted" role="status" data-testid="clone-waiting">
                 {t(
-                  'Esperando a Google… Completa el acceso en el navegador y vuelve aquí (o pulsa «Volver a CRM Mellow» en la página de Google).',
+                  'Esperando a Google… Completa el acceso en el navegador y vuelve aquí (o pulsa «Volver a Mellow Reader» en la página de Google).',
                 )}
               </p>
               <GoogleLoginHelp />

@@ -1,7 +1,7 @@
-Licencias de los programas que se instalan junto con CRM Mellow
+Licencias de los programas que se instalan junto con Mellow Reader
 ===============================================================
 
-CRM Mellow
+Mellow Reader
   La propia app. Licencia: MIT (texto completo en CRM-Mellow-MIT.txt).
   Código fuente: https://github.com/ISawSau/CRM-MELLOW-01
 

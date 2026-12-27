@@ -177,6 +177,11 @@
   border-bottom: 1px solid var(--line);
 }
 
+.sidebar-brand-text {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
 .shell[data-collapsed='true'] .sidebar-head {
   justify-content: center;
   padding: 0;

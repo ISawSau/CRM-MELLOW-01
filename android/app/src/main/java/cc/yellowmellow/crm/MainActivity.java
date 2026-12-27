@@ -341,7 +341,7 @@ public class MainActivity extends Activity implements NativeChannel.Handler {
 
     private void copy(String text, boolean secret) {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        ClipData clip = ClipData.newPlainText("CRM Mellow", text);
+        ClipData clip = ClipData.newPlainText("Mellow Reader", text);
         if (secret) {
             // Android no lo muestra en la vista previa del portapapeles.
             PersistableBundle extras = new PersistableBundle();
@@ -587,7 +587,7 @@ public class MainActivity extends Activity implements NativeChannel.Handler {
     }
 
     /**
-     * El botón «Volver a CRM Mellow» de la página de Google trae la app al frente. También
+     * El botón «Volver a Mellow Reader» de la página de Google trae la app al frente. También
      * llega aquí la respuesta del instalador: si pide confirmación, se le muestra al usuario.
      */
     @Override

@@ -4,7 +4,7 @@
     Prueba el instalador de Windows de principio a fin, como lo usaría una persona.
 
 .DESCRIPTION
-    1. Instala CRM Mellow en modo silencioso (/S), para el usuario actual.
+    1. Instala Mellow Reader en modo silencioso (/S), para el usuario actual.
     2. Comprueba que existen el ejecutable y los accesos directos del escritorio y
        del menú Inicio, y que el editor es yellowmellow.
     3. Abre la app instalada con --autoprueba (crea, bloquea y desbloquea una
@@ -13,7 +13,7 @@
        los accesos directos.
 
     Uso (lo ejecuta el CI tras generar el instalador):
-        powershell -ExecutionPolicy Bypass -File scripts\probar-instalador-windows.ps1 release\CRM-Mellow-0.1.0-windows-x64-instalador.exe
+        powershell -ExecutionPolicy Bypass -File scripts\probar-instalador-windows.ps1 release\Mellow-Reader-0.1.0-windows-x64-instalador.exe
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Instalador
@@ -35,8 +35,8 @@ function Wait-Hasta([scriptblock]$Condicion, [int]$Segundos, [string]$Que) {
 
 $Instalador = (Resolve-Path $Instalador).Path
 $escritorio = [Environment]::GetFolderPath('Desktop')
-$menuInicio = Join-Path ([Environment]::GetFolderPath('Programs')) 'CRM Mellow.lnk'
-$accesoEscritorio = Join-Path $escritorio 'CRM Mellow.lnk'
+$menuInicio = Join-Path ([Environment]::GetFolderPath('Programs')) 'Mellow Reader.lnk'
+$accesoEscritorio = Join-Path $escritorio 'Mellow Reader.lnk'
 $programas = Join-Path $env:LOCALAPPDATA 'Programs'
 
 function Find-Exe {
@@ -55,7 +55,7 @@ Write-Host "ok  instalado en $carpeta"
 
 Write-Paso 'Comprobando el editor (yellowmellow)'
 $entrada = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-    Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'CRM Mellow*' } |
+    Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Mellow Reader*' } |
     Select-Object -First 1
 if (-not $entrada) { Stop-ConError 'no aparece en Configuración → Aplicaciones (registro de desinstalación)' }
 $editor = $entrada.PSObject.Properties['Publisher']

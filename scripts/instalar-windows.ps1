@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Instala todo lo necesario para desarrollar y probar CRM Mellow en Windows.
+    Instala todo lo necesario para desarrollar y probar Mellow Reader en Windows.
 
 .DESCRIPTION
     Uso, desde la carpeta del repositorio (en PowerShell):

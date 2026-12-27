@@ -1,3 +1,11 @@
+## Novedades de la 0.24.0 · Mellow Reader
+
+- **La app ahora se llama Mellow Reader.** Se actualiza encima de la que tienes y tus datos no cambian de sitio. La carpeta de Google Drive conserva su nombre: no la renombres.
+- **Noticias, sección nueva:** bolsa, oro, bancos centrales, inflación y deuda, de la más nueva a la más antigua.
+- **Marcadas según la escuela austriaca:** en rojo lo peligroso (bajan los tipos, se crea dinero, controles de precios, rescates), en ámbar lo que hay que vigilar y en verde las buenas señales, cada una con su porqué.
+- **De la Fed y el BCE** se lee la nota oficial para saber si suben, bajan o mantienen los tipos.
+- **Filtra** por nivel o tema, y apaga los medios que no te interesen. La marca es automática y puede equivocarse; no es un consejo de inversión.
+
 ## Novedades de la 0.23.0 · Finanzas
 
 - **Finanzas, sección nueva:** apunta lo que ingresas, lo que gastas y lo que apartas, y mira cuánto queda cada mes. Con el total de ingresos y una cifra de gastos ya basta.
