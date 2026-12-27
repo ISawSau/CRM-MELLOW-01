@@ -1,3 +1,10 @@
+## Novedades de la 0.20.5 · Leer como en un libro impreso
+
+- **Formato clásico por defecto en el lector:** papel blanco, letra de libro impreso (del estilo de Times, va dentro de la app y se ve igual en Windows, Linux y Android), texto justificado y **una sola página a la vez**, con líneas de longitud cómoda.
+- **El formato de antes sigue ahí:** Apariencia (Aa) → Formato → «El de antes» (colores de la app, la letra del libro y dos páginas si caben). También puedes cambiar cada cosa por separado, como hasta ahora.
+- **Arreglado en el móvil:** al abrir el archivo de un libro desde ⋯, un nombre largo ensanchaba el visor y dejaba el texto cortado y «Guardar una copia» fuera de la pantalla. Ahora el nombre sale entero, en varias líneas, y el botón siempre a la vista.
+- **El título de la ficha ya no se corta:** si es largo, pasa a la línea siguiente.
+
 ## Novedades de la 0.20.4 · El móvil, sin botones fuera de la pantalla y PDF a la vista
 
 - **Arreglado: «Guardar una copia» se salía de la pantalla** al abrir el archivo de un libro (⋯ → archivo). El visor ocupa ahora la pantalla entera, con el nombre arriba y el botón debajo.

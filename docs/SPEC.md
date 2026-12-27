@@ -1,6 +1,6 @@
 # Especificación del CRM personal
 
-Versión 0.17 · 10 de diciembre de 2026
+Versión 0.18 · 27 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -352,7 +352,7 @@ El negocio actual es ecommerce y no usa formularios de leads. Si en el futuro se
 - Vínculo con anuncios: manual (buscar y elegir el anuncio) y automático opcional mediante una convención de nombres configurable, por ejemplo `{cliente}_{angulo}_{formato}_v{version}`. Explorar también la coincidencia automática por hash de imagen.
 - Rendimiento: métricas agregadas de todos los anuncios vinculados a cada creatividad y ranking por etiqueta (qué ángulos, hooks o formatos rinden mejor).
 - Archivo de referencias (swipe file) opcional: anuncios propios o de la competencia guardados como referencia, con captura o vídeo, enlace a la biblioteca de anuncios, notas y etiquetas. Se distingue del material propio con un filtro.
-- Vista galería con previsualización grande y reproducción de vídeo. El visor de archivos enseña imágenes, vídeos y, con pdf.js, los PDF página a página (D-134); para lo demás, «Guardar una copia».
+- Vista galería con previsualización grande y reproducción de vídeo. El visor de archivos enseña imágenes, vídeos y, con pdf.js, los PDF página a página (D-134); para lo demás, «Guardar una copia», siempre a la vista aunque el nombre sea muy largo (D-135).
 - *Fase 4:* creatividades con tipo, archivos, copy o guion con formato, estado (Borrador, Aprobada, Activa, Pausada, Quemada), cliente, brief, enlace y las etiquetas de la lista (ángulo, hook, formato, proporción, nivel de consciencia, avatar, oferta y producto; todas editables). Vistas Biblioteca, Todas, Por estado y Swipe file. Versiones manuales («Guardar versión» con nota) con comparación de cambios respecto a la actual y restaurar. *Fase 7:* vínculo con anuncios (manual, por código o por convención de nombres), rendimiento por creatividad en su ficha y ranking por etiqueta en Campañas → Creatividades (D-064). Pendiente: rendimiento por versión y coincidencia por hash de imagen.
 
 ### 7.9 Facturación y cobros
@@ -416,10 +416,11 @@ Para leer libros dentro de la app, sobre todo en el móvil (D-123). Es para leer
 - **Sincronización:** se sincronizan como el resto de la bóveda. En el móvil se bajan siempre, aunque pasen del límite de descarga automática de archivos.
 - **Lector:** a pantalla completa.
   - En el móvil: toques a los lados o deslizar para pasar página, centro para ver u ocultar los controles, botones de volumen (opcional), pantalla siempre encendida y sin barras del sistema mientras se lee.
-  - En el ordenador: flechas y dos páginas si caben.
+  - En el ordenador: flechas; una página a la vez y, si se elige, dos cuando caben.
   - Índice, barra de avance, página, porcentaje y tiempo que queda del capítulo y del libro con tu ritmo. En los ebooks, la página es de pantalla, calculada con la letra de ahora (D-132); las posiciones de 1.500 caracteres solo salen si aún no se puede calcular.
-- **Apariencia:** temas (como la app, papel, sepia, noche, negro), letra, tamaño, interlineado, márgenes, justificado, página a página o continuo y atenuar. Se guarda por tipo de equipo (móvil u ordenador).
-  - **Letra (D-124):** la del libro, con o sin remates del sistema, o una de las que van con la app (Literata, Atkinson Hyperlegible y OpenDyslexic, licencia OFL). Tamaño del 60 al 400 %, también con los botones A− y A+ de la barra de arriba, y vale para todos los libros, aunque fijen la letra en píxeles: el texto normal del libro pasa a ser el tamaño elegido y lo demás va en proporción (D-132). Grosor (normal, más gruesa, negrita) y espacio entre letras y palabras.
+- **Apariencia:** temas (como la app, papel, sepia, noche, negro), letra, tamaño, interlineado, márgenes, justificado, página a página o continuo, dos páginas si caben y atenuar. Se guarda por tipo de equipo (móvil u ordenador).
+  - **Formato (D-135):** por defecto, el clásico, como un libro impreso: papel blanco, letra clásica (Tinos, del estilo de Times), texto justificado con guiones, una sola página y líneas de unas 75-80 letras. «Formato → El de antes» vuelve al de hasta la 0.20.4: los colores de la app, la letra del libro y dos páginas si caben.
+  - **Letra (D-124):** la del libro, con o sin remates del sistema, o una de las que van con la app (Tinos, Literata, Atkinson Hyperlegible y OpenDyslexic, licencia OFL). Tamaño del 60 al 400 %, también con los botones A− y A+ de la barra de arriba, y vale para todos los libros, aunque fijen la letra en píxeles: el texto normal del libro pasa a ser el tamaño elegido y lo demás va en proporción (D-132). Grosor (normal, más gruesa, negrita) y espacio entre letras y palabras.
   - **PDF:** ajuste a la pantalla, pellizco para ampliar, inversión de colores en temas oscuros y, para escaneados antiguos, realzar el texto (gris y más contraste) y recortar márgenes.
 - **Seguimiento:**
   - por dónde va cada libro, sincronizado entre equipos;
