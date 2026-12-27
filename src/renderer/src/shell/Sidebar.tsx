@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { call } from '../lib/ipc'
 import { BrandEye } from '../ui/BrandEye'
 import { SectionIcon, sectionIconName } from '../ui/section-icons'
-import { useUnseenAlerts } from '../analysis/AnalysisPage'
 import { t } from '@shared/i18n'
 
 function NavItem({
@@ -67,12 +66,6 @@ export function Sidebar({
     queryFn: () => call('tasks:summary'),
     refetchInterval: 5 * 60_000,
   })
-  const unseen = useUnseenAlerts()
-  const alertBadge = {
-    count: unseen,
-    urgent: true,
-    label: t('{n} avisos de alertas sin ver', { n: unseen }),
-  }
   const ts = tasks.data
   const taskBadge = ts
     ? {
@@ -111,7 +104,7 @@ export function Sidebar({
                 section={s}
                 current={current}
                 onSelect={onSelect}
-                badge={s.id === 'tareas' ? taskBadge : s.id === 'analisis' ? alertBadge : undefined}
+                badge={s.id === 'tareas' ? taskBadge : undefined}
               />
             ))}
           </div>

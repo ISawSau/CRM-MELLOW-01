@@ -12,20 +12,11 @@ import type { GoogleLogins } from '../sync/google-auth'
 import type { ConfigStore } from '../config'
 import type { VaultService } from '../vault/vault-service'
 import type { SyncService } from '../sync/sync-service'
-import type { MetaService } from '../meta/meta-service'
-import type { AnalysisService } from '../analysis/analysis-service'
-import type { ToolsService } from '../tools/tools-service'
-import type { ReportService } from '../reports/report-service'
-import type { GmailService } from '../gmail/gmail-service'
-import { createGmailHandlers } from './gmail-handlers'
-import { createAnalysisHandlers } from './analysis-handlers'
 import { createDataHandlers } from './data-handlers'
 import { createBooksHandlers } from './books-handlers'
 import type { BooksService } from '../books/books-service'
 import type { UpdateService } from '../updates'
-import { createMetaHandlers } from './meta-handlers'
 import { createSyncHandlers } from './sync-handlers'
-import { createToolsHandlers } from './tools-handlers'
 import type { IpcHandlers } from './run'
 
 export interface HandlerDeps {
@@ -33,11 +24,6 @@ export interface HandlerDeps {
   config: ConfigStore
   autoLock: AutoLock
   sync: SyncService
-  meta: MetaService
-  analysis: AnalysisService
-  tools: ToolsService
-  reports: ReportService
-  gmail: GmailService
   updates: UpdateService
   books: BooksService
   /** Dirección del marco aislado de los ebooks (D-123). */
@@ -60,11 +46,6 @@ export function createHandlers({
   config,
   autoLock,
   sync,
-  meta,
-  analysis,
-  tools,
-  reports,
-  gmail,
   updates,
   books,
   readerUrl,
@@ -74,16 +55,11 @@ export function createHandlers({
   google,
   emit,
 }: HandlerDeps): IpcHandlers {
-  // Tras traer la versión de la nube, Meta rellena el hueco desde la última vez.
   const syncAfterUnlock = () =>
     Promise.race([
       sync.afterUnlock(),
       new Promise<void>((r) => setTimeout(r, UNLOCK_SYNC_TIMEOUT_MS)),
-    ])
-      .catch(() => {})
-      .finally(() => {
-        meta.start()
-      })
+    ]).catch(() => {})
   /**
    * Rutas que el renderer puede usar: solo las elegidas en el selector nativo y la
    * última bóveda. Así una interfaz comprometida no puede crear ni abrir carpetas
@@ -175,7 +151,6 @@ export function createHandlers({
       allow(join(parentPath, name))
       remember()
       autoLock.start()
-      meta.start()
       return result
     },
 
@@ -217,9 +192,6 @@ export function createHandlers({
 
     'vault:close': async () => {
       autoLock.stop()
-      meta.dispose()
-      tools.dispose()
-      gmail.dispose()
       await sync.beforeClose()
       config.setLastVaultPath(null)
       return vault.close()
@@ -272,10 +244,6 @@ export function createHandlers({
 
     ...createDataHandlers(vault, platform),
     ...createSyncHandlers(sync, platform),
-    ...createMetaHandlers(meta),
-    ...createAnalysisHandlers(analysis),
-    ...createToolsHandlers(tools, reports),
-    ...createGmailHandlers(gmail, vault),
     ...createBooksHandlers(books, readerUrl, platform),
   }
 }

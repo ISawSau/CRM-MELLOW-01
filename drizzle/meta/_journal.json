@@ -71,6 +71,13 @@
       "when": 1792605337504,
       "tag": "0009_sincronizacion",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798406653866,
+      "tag": "0010_rediseno",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
-# CRM personal de media buying
+# App personal: lector, día a día y finanzas
 
-App personal (un solo usuario) de escritorio y Android para gestionar clientes, media buying en Meta, tareas, briefs, creatividades, facturación e informes. Local-first, 100 % gratuita, funciona igual en Windows y Linux, y guarda todos los datos en una única carpeta portable ("bóveda").
+App personal (un solo usuario) de escritorio y Android para leer (biblioteca y lector), tareas, notas, contactos y finanzas. Hasta la 0.20 era un CRM de media buying; esa parte se quitó en la 0.21 (D-136). Local-first, 100 % gratuita, funciona igual en Windows y Linux, y guarda todos los datos en una única carpeta portable ("bóveda").
 
 La especificación completa está en `docs/SPEC.md`. Léela antes de cualquier tarea y respétala. Si algo de lo que te pido la contradice, avísame antes de hacerlo.
 
@@ -19,8 +19,8 @@ La especificación completa está en `docs/SPEC.md`. Léela antes de cualquier t
 - Interfaz en español de España por defecto (fechas dd/mm/aaaa, números 1.234,56, semana empieza en lunes, zona horaria por defecto Europe/Madrid) y también en inglés británico (1,234.56), elegible en la pantalla de contraseña y en Ajustes. Todo texto visible se escribe en español dentro de `t()` / `tn()` / `tc()` de `@shared/i18n` y su traducción va en `src/shared/i18n/en/` (el test de cobertura falla si falta alguna). Nunca `t()` en el nivel superior de un módulo.
 - Los datos solo viven en la bóveda. Nunca escribas datos de usuario fuera de ella (salvo la configuración mínima que indica qué bóveda abrir).
 - La base de datos va siempre cifrada. Tokens y credenciales solo dentro de la base de datos cifrada, nunca en archivos de texto ni en variables de entorno.
-- Conexión con Meta en solo lectura. No implementes ninguna acción que modifique campañas.
-- Antes de usar cualquier API externa (Meta Graph/Marketing API, Google Drive, Gmail, X, LinkedIn), comprueba en la documentación oficial actual la versión vigente, los nombres exactos de campos, permisos y límites. No te fíes de nombres de memoria.
+- Finanzas: importes en céntimos enteros, nunca en coma flotante. Las cifras personales del usuario no se escriben en el repositorio (es público).
+- Antes de usar cualquier API externa (Google Drive, BCE…), comprueba en la documentación oficial actual la versión vigente, los nombres exactos de campos, permisos y límites. No te fíes de nombres de memoria.
 - Las migraciones de base de datos nunca destruyen datos sin crear antes una copia de seguridad automática.
 - Seguridad de Electron: contextIsolation activado, sandbox, sin nodeIntegration en el renderer, CSP estricta, enlaces externos en el navegador del sistema.
 - Fórmulas de usuario evaluadas con un parser seguro, nunca con eval.
@@ -47,7 +47,6 @@ La especificación completa está en `docs/SPEC.md`. Léela antes de cualquier t
 | Tests de interfaz | `npm run test:e2e` (en un Linux sin pantalla: `xvfb-run -a npm run test:e2e`) |
 | Tests de interfaz móvil | `npm run test:e2e:movil` (Chromium con pantalla de móvil, D-101) |
 | Generar migración | `npm run db:generate` (tras cambiar `src/main/db/schema.ts`) |
-| Descargar FFmpeg (vídeo) | `node scripts/descargar-ffmpeg.mjs` (lo hacen ya los scripts de instalación) |
 | Build Windows | `npm run dist:win` → `release/*.exe` |
 | Build Linux | `npm run dist:linux` → `release/*.pacman` y `release/*.AppImage` (necesita `bsdtar`) |
 | APK de Android | `bash scripts/compilar-android.sh` → `release/*-android-arm64.apk` (Android SDK + NDK 28.2.13676358, Gradle 9.6+) |

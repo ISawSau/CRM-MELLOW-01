@@ -1,4 +1,5 @@
 import type { Statement } from 'better-sqlite3'
+import { RETIRED_ENTITIES } from '@shared/data/entities'
 import type { SqliteDb } from '../db/connection'
 
 /**
@@ -47,17 +48,14 @@ interface TableInfo {
   surrogate: string | null
 }
 
-/** Tablas que nunca se sincronizan: internas, índice de búsqueda y cola de Meta del equipo. */
+/** Tablas que nunca se sincronizan: internas e índice de búsqueda. */
 const SKIP_PREFIXES = ['sqlite_', '__drizzle', 'search_fts', 'sync_']
-const LOCAL_TABLES = new Set(['ad_jobs'])
 /**
  * Tablas con id autonumérico: dos equipos darían el mismo número a filas distintas, así
  * que se identifican por sus columnas naturales.
  */
 const NATURAL_IDENTITY: Record<string, string[]> = {
   history: ['record_id', 'at', 'action'],
-  versions: ['record_id', 'number'],
-  alert_events: ['alert_id', 'until'],
 }
 /** Ajustes de cada equipo (su destino, su estado de sincronización, sus copias). */
 const LOCAL_SETTING = (ref: 'NEW' | 'OLD') =>
@@ -65,12 +63,29 @@ const LOCAL_SETTING = (ref: 'NEW' | 'OLD') =>
 const isLocalSetting = (key: string) => key.startsWith('sync.') || key === 'backups.last'
 /**
  * Columnas que solo dicen cuándo se escribió la fila (D-131). Si una actualización solo
- * cambia estas, el contenido es el mismo y no se apunta para subir: así volver a bajar de
- * Meta los mismos datos (o guardar la misma página del libro) no gasta red.
+ * cambia estas, el contenido es el mismo y no se apunta para subir: así guardar la misma
+ * página del libro no gasta red.
  */
 const VOLATILE = new Set(['fetched_at', 'synced_at', 'updated_at'])
-/** Tablas que no se juntan al cambiar de instantánea: lo de Meta se vuelve a bajar. */
-const MERGE_SKIP = ['ad_', 'fx_rates']
+/** Tablas que no se juntan al cambiar de instantánea: los tipos de cambio se bajan otra vez. */
+const MERGE_SKIP = ['fx_rates']
+/** Ajustes de lo que se quitó en la 0.21 (D-136). */
+const RETIRED_SETTINGS =
+  /^(meta|analysis|gmail|reports)\.|^(briefs|mail)\.templates$|^timer\.running$/
+
+/**
+ * Un equipo sin actualizar aún puede mandar cambios de lo que esta versión ya no tiene
+ * (clientes, briefs, ajustes de Meta…): no entran, para que no vuelvan a aparecer.
+ */
+function isRetired(r: PackRow): boolean {
+  if (r.t === 'settings') return RETIRED_SETTINGS.test(String(r.k[0]))
+  const entity = r.v?.['entity']
+  if (typeof entity === 'string' && RETIRED_ENTITIES.has(entity)) return true
+  // Un campo de lo que se queda que enlaza con lo quitado («Cliente» de un contacto).
+  if (r.t !== 'field_defs' || r.v?.['type'] !== 'relation') return false
+  const target = /"target":"([^"]+)"/.exec(String(r.v['config']))?.[1]
+  return target !== undefined && RETIRED_ENTITIES.has(target)
+}
 
 const q = (name: string) => `"${name.replace(/"/g, '""')}"`
 
@@ -80,7 +95,7 @@ function discover(db: SqliteDb): Map<string, TableInfo> {
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
     .all() as { name: string }[]
   for (const { name } of names) {
-    if (SKIP_PREFIXES.some((p) => name.startsWith(p)) || LOCAL_TABLES.has(name)) continue
+    if (SKIP_PREFIXES.some((p) => name.startsWith(p))) continue
     const info = db.prepare(`PRAGMA table_info(${q(name)})`).all() as {
       name: string
       pk: number
@@ -132,7 +147,7 @@ export class ChangeLog {
   private notifying = false
   private readonly stmts = new Map<string, Statement>()
 
-  /** Sentencias preparadas una vez (aplicar miles de filas de Meta debe ir rápido). */
+  /** Sentencias preparadas una vez (aplicar miles de filas debe ir rápido). */
   private stmt(sql: string): Statement {
     let st = this.stmts.get(sql)
     if (!st) {
@@ -168,7 +183,7 @@ export class ChangeLog {
     db.function('crm_sync_ts', () => this.tick())
     db.function('crm_sync_last', () => this.last)
     db.function('crm_sync_dev', () => this.o.device())
-    // Un aviso por tanda de cambios, no uno por fila (Meta escribe miles seguidas).
+    // Un aviso por tanda de cambios, no uno por fila.
     db.function('crm_sync_changed', () => {
       if (!this.notifying) {
         this.notifying = true
@@ -268,8 +283,8 @@ export class ChangeLog {
 
   /**
    * Todo lo del usuario en este equipo (D-126): antes de cambiar la base de datos por la de
-   * la nube se guarda, para juntarlo después y no perder nada. Sin las métricas de Meta, que
-   * se vuelven a bajar de Meta, ni los ajustes propios de este equipo.
+   * la nube se guarda, para juntarlo después y no perder nada. Sin los tipos de
+   * cambio, que se vuelven a bajar, ni los ajustes propios de este equipo.
    */
   dump(): PackRow[] {
     const device = this.o.device()
@@ -351,6 +366,7 @@ export class ChangeLog {
             out.skipped++
             continue
           }
+          if (isRetired(r)) continue
           const key = JSON.stringify(r.k)
           this.last = Math.max(this.last, r.ts)
           const clock = getClock.get(t.name, key) as { ts: number; dev: string } | undefined

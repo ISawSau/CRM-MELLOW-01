@@ -131,9 +131,9 @@ describe('servidor local de Android', () => {
     const res = await fetch(`${base}/api/events`, { headers })
     const reader = res.body!.getReader()
     await reader.read() // saludo
-    srv.emit('analysis:changed', null)
+    srv.emit('books:changed', null)
     const { value } = await reader.read()
-    expect(new TextDecoder().decode(value)).toContain('event: analysis:changed\ndata: null')
+    expect(new TextDecoder().decode(value)).toContain('event: books:changed\ndata: null')
     await reader.cancel()
   })
 

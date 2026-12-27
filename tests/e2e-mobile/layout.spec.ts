@@ -1,12 +1,9 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { startFakeMeta } from '../e2e/fake-meta-server'
-import { GOOD_TOKEN } from '../unit/meta-fake'
 
 /**
- * Que todo quepa en la pantalla del móvil (D-122), con datos: Perfil al desplazarse, tablas
- * con muchas columnas, ajustes de sección, menús y confirmaciones, Campañas con Meta (falso)
- * y Análisis. E2E_SHOTS=<carpeta> guarda capturas de cada pantalla para revisarlas.
+ * Que todo quepa en la pantalla del móvil (D-122), con datos: Ajustes al desplazarse, tablas
+ * con muchas columnas, ajustes de sección, menús y confirmaciones. E2E_SHOTS=<carpeta> guarda capturas de cada pantalla para revisarlas.
  *
  * Usa su propio motor (otro puerto y otra carpeta de datos) para no mezclarse con
  * movil.spec.ts.
@@ -18,7 +15,6 @@ const SHOTS = process.env['E2E_SHOTS']
 
 test.describe.configure({ mode: 'serial' })
 
-let meta: Awaited<ReturnType<typeof startFakeMeta>>
 let engine: ChildProcess
 let context: BrowserContext
 let page: Page
@@ -88,25 +84,6 @@ async function clipped(selector: string): Promise<string[]> {
   }, selector)
 }
 
-/** Los hijos de cada caja no se montan unos encima de otros. */
-async function siblingsOverlap(selector: string): Promise<string[]> {
-  return page.evaluate((sel) => {
-    const out: string[] = []
-    for (const box of document.querySelectorAll(sel)) {
-      const kids = [...box.children].map((k) => k.getBoundingClientRect())
-      for (let i = 0; i < kids.length; i++)
-        for (let j = i + 1; j < kids.length; j++) {
-          const a = kids[i]!
-          const b = kids[j]!
-          const ix = Math.min(a.right, b.right) - Math.max(a.left, b.left)
-          const iy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
-          if (ix > 2 && iy > 2) out.push(`${sel}: ${i} y ${j}`)
-        }
-    }
-    return out
-  }, selector)
-}
-
 async function go(section: string) {
   const tab = page.getByTestId(`tab-${section}`)
   if (await tab.count()) await tab.click()
@@ -164,9 +141,8 @@ async function overlaps(root: string): Promise<string[]> {
 }
 
 test.beforeAll(async ({ browser }) => {
-  meta = await startFakeMeta()
   engine = spawn(process.execPath, ['tests/e2e-mobile/serve.mjs'], {
-    env: { ...process.env, ...meta.env, CRM_MOBILE_PORT: String(PORT) },
+    env: { ...process.env, CRM_MOBILE_PORT: String(PORT) },
     stdio: 'inherit',
   })
   for (let i = 0; i < 100; i++) {
@@ -188,7 +164,6 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   await context?.close()
   engine?.kill()
-  meta?.close()
 })
 
 test('bóveda con datos de ejemplo', async () => {
@@ -204,42 +179,41 @@ test('bóveda con datos de ejemplo', async () => {
     type Api = { invoke: (c: string, i?: unknown) => Promise<{ ok: boolean; data: unknown }> }
     const api = (window as unknown as { api: Api }).api
     const entities = (await api.invoke('data:entities')).data as { id: string; label: string }[]
-    const clients = entities.find((e) => e.label === 'Clientes')!
+    const tasks = entities.find((e) => e.label === 'Tareas')!
     for (let i = 1; i <= 14; i++)
       await api.invoke('data:create', {
-        entity: clients.id,
-        title: i === 1 ? 'Acme Moda' : `Cliente de ejemplo con nombre largo ${i}`,
+        entity: tasks.id,
+        title: i === 1 ? 'Acme Moda' : `Tarea de ejemplo con un nombre largo ${i}`,
       })
   })
 })
 
-test('Perfil: al desplazarse nada se monta encima', async () => {
-  await go('perfil')
+test('Ajustes: al desplazarse nada se monta encima', async () => {
+  await go('ajustes')
   await page.getByLabel('Tu nombre').fill('Alex Prueba')
-  await page.getByLabel('Cargo o a qué te dedicas').fill('Media buyer')
-  await page.getByLabel('Sobre ti').fill('Campañas de Meta para tiendas online.')
   await page.getByRole('button', { name: 'Guardar perfil' }).click()
-  await expect(page.getByTestId('profile-view')).toBeVisible()
+  await expect(page.getByTestId('toast')).toContainText('Perfil guardado')
   await page.waitForTimeout(400)
-  await shot('20-perfil')
+  await shot('20-ajustes')
   await noHorizontalScroll()
   for (const dy of [250, 250, 400]) {
     await scrollPage(dy)
-    await shot(`20-perfil-${dy}`)
+    await shot(`20-ajustes-${dy}`)
     expect(await overlaps('.shell')).toEqual([])
   }
 })
 
-test('Clientes: la tabla se lee al desplazarse a lo ancho', async () => {
-  await go('clientes')
+test('Tareas: la tabla se lee al desplazarse a lo ancho', async () => {
+  await go('tareas')
+  await page.getByTestId('view-tab').filter({ hasText: 'Todas' }).click()
   await expect(page.getByText('Acme Moda')).toBeVisible()
-  await shot('21-clientes')
+  await shot('21-tareas')
   const scroller = page.locator('.view-body[data-kind="table"] .grid-scroll, .grid-scroll').first()
   if (await scroller.count()) {
     await scroller.evaluate((e) => (e.scrollLeft = 300))
     await page.waitForTimeout(200)
   }
-  await shot('21-clientes-derecha')
+  await shot('21-tareas-derecha')
   // La columna del nombre no ocupa media pantalla tapando las demás.
   const sticky = await page.evaluate(() => {
     const cells = [...document.querySelectorAll<HTMLElement>('td, th, [role="gridcell"]')].filter(
@@ -268,7 +242,7 @@ test('ajustes de la sección caben en la pantalla', async () => {
     await dialog.getByTestId('section-tab-campos').click()
   await dialog
     .getByTestId('field-row')
-    .filter({ hasText: 'Etapa' })
+    .filter({ hasText: 'Estado' })
     .getByRole('button', { name: 'Editar' })
     .click()
   const edit = page.locator('.dialog').last()
@@ -309,8 +283,8 @@ test('Papelera: lista y confirmación caben en la pantalla', async () => {
     type Api = { invoke: (c: string, i?: unknown) => Promise<{ ok: boolean; data: unknown }> }
     const api = (window as unknown as { api: Api }).api
     const entities = (await api.invoke('data:entities')).data as { id: string; label: string }[]
-    const clients = entities.find((e) => e.label === 'Clientes')!
-    const rows = (await api.invoke('data:query', { entity: clients.id })).data as {
+    const tasks = entities.find((e) => e.label === 'Tareas')!
+    const rows = (await api.invoke('data:query', { entity: tasks.id })).data as {
       id: string
       title: string
     }[]
@@ -326,69 +300,6 @@ test('Papelera: lista y confirmación caben en la pantalla', async () => {
   await fitsScreen(dialog)
   await shot('24-papelera-vaciar')
   await dialog.getByRole('button', { name: 'Cancelar' }).click()
-})
-
-test('Campañas: estadísticas de dos en dos y migas debajo', async () => {
-  await go('campanas')
-  const form = page.getByTestId('meta-connect')
-  await form.getByLabel('Token del usuario del sistema').fill(GOOD_TOKEN)
-  await form.getByRole('button', { name: 'Conectar' }).click()
-  await page.getByRole('button', { name: 'Elegir cuentas' }).click()
-  const account = page.getByTestId('meta-account')
-  await account.getByLabel('Cliente').selectOption({ label: 'Acme Moda' })
-  await account.getByRole('checkbox', { name: 'Sincronizar Tienda Demo' }).click()
-  await expect(account).toContainText('Histórico completo', { timeout: 30_000 })
-  await shot('25-campanas-cuentas')
-  await noHorizontalScroll()
-  await page.getByTestId('meta-tab-rendimiento').click()
-  const kpis = page.getByTestId('meta-kpis')
-  await expect(kpis).toContainText('Importe gastado')
-  await shot('25-campanas')
-  await noHorizontalScroll()
-  // Dos estadísticas por fila, también en un móvil estrecho (360 px).
-  const size = page.viewportSize()!
-  for (const width of [size.width, 360]) {
-    await page.setViewportSize({ width, height: size.height })
-    const tops = await kpis.evaluate((k) =>
-      [...k.children].slice(0, 4).map((c) => Math.round(c.getBoundingClientRect().top)),
-    )
-    expect(tops[0]).toBe(tops[1])
-    expect(tops[2]).toBe(tops[3])
-    expect(tops[2]).toBeGreaterThan(tops[0]!)
-    await noHorizontalScroll()
-  }
-  await shot('25-campanas-360')
-  await page.setViewportSize(size)
-  const table = page.getByTestId('meta-table')
-  await table.getByRole('button', { name: 'Prospecting' }).click()
-  await expect(table.getByTestId('meta-row')).toContainText('Broad ES')
-  const crumbs = page.getByRole('navigation', { name: 'Nivel' })
-  await expect(crumbs).toBeVisible()
-  await shot('25-campanas-conjunto')
-  // Las migas (Campañas › conjunto › anuncio) van debajo de las estadísticas, junto a la tabla.
-  const kBox = (await kpis.boundingBox())!
-  const cBox = (await crumbs.boundingBox())!
-  expect(cBox.y).toBeGreaterThanOrEqual(kBox.y + kBox.height)
-  for (const tab of ['creatividades', 'ajustes', 'cuentas']) {
-    const t = page.getByTestId(`meta-tab-${tab}`)
-    if (!(await t.count())) continue
-    await t.click()
-    await page.waitForTimeout(400)
-    await shot(`25-campanas-${tab}`)
-    await noHorizontalScroll()
-  }
-})
-
-test('Análisis: cada pestaña sin solapes', async () => {
-  await go('analisis')
-  await expect(page.getByTestId('widget').first()).toBeVisible()
-  for (const tab of ['dashboards', 'comparar', 'alertas']) {
-    await page.getByTestId(`analysis-tab-${tab}`).click()
-    await page.waitForTimeout(600)
-    await shot(`26-analisis-${tab}`)
-    await noHorizontalScroll()
-    expect(await siblingsOverlap('.widget-grid, .kpis, .page')).toEqual([])
-  }
 })
 
 test('sin errores en la consola', () => {

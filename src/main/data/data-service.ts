@@ -1,11 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto'
-import {
-  briefDocFromTemplate,
-  briefTemplatesSchema,
-  DEFAULT_BRIEF_TEMPLATES,
-  templateFromBriefDoc,
-  type BriefTemplate,
-} from '@shared/data/brief-templates'
 import { shiftDate, todayIn } from '@shared/data/dates'
 import {
   collectionEntity,
@@ -67,32 +60,14 @@ import {
 } from '@shared/data/views'
 import { DEFAULT_TIME_ZONE } from '@shared/format'
 import { mimeFromName, safeFileName } from '@shared/files'
-import {
-  DEFAULT_HOME_LAYOUT,
-  HOME_CARDS,
-  homeLayoutSchema,
-  LEGACY_HOME_CARDS,
-  type HomeLayout,
-} from '@shared/home'
+import { DEFAULT_HOME_LAYOUT, HOME_CARDS, homeLayoutSchema, type HomeLayout } from '@shared/home'
 import { z } from 'zod'
-import { notifySettingsSchema, type NotifySettings } from '@shared/growth'
+import { notifySettingsSchema, type NotifySettings } from '@shared/notify'
 import { updateSettingsSchema, type UpdateSettings } from '@shared/updates'
 import { DEFAULT_PROFILE, profileSchema, type Profile } from '@shared/profile'
-import {
-  elapsedHours,
-  runningTimerSchema,
-  timerStartSchema,
-  type RunningTimer,
-  type TimerStart,
-} from '@shared/timer'
-import {
-  DEFAULT_MAIL_TEMPLATES,
-  mailTemplatesSchema,
-  type MailTemplate,
-} from '@shared/mail-templates'
 import { AppError } from '@shared/errors'
 import { t, tn } from '@shared/i18n'
-import type { EntityInfo, FileInfo, VersionEntry } from '@shared/ipc'
+import type { EntityInfo, FileInfo } from '@shared/ipc'
 import type { SqliteDb } from '../db/connection'
 import type { FileStore } from '../files/file-store'
 import { toCsv } from './csv'
@@ -155,17 +130,17 @@ export interface DataServiceOptions {
 const HOURLY_MS = 60 * 60 * 1000
 /** El mismo ajuste que lee la sincronización (sync/sync-service.ts). */
 const CHANGES_KEY = 'sync.changes'
+/** Archivos borrados aquí que hay que quitar también de la nube (lo lee la sincronización). */
+const GONE_FILES_KEY = 'sync.goneFiles'
 const TRASH_DAYS_KEY = 'data.trashDays'
 const PROFILE_KEY = 'profile'
-const BRIEF_TEMPLATES_KEY = 'briefs.templates'
 const HOME_LAYOUT_KEY = 'home.layout'
 const HOME_CARDS_SEEN_KEY = 'home.cardsSeen'
 const NOTIFY_KEY = 'notify.settings'
 const UPDATES_KEY = 'updates.settings'
-const MAIL_TEMPLATES_KEY = 'mail.templates'
-const TIMER_KEY = 'timer.running'
 const COLLECTIONS_KEY = 'data.collections'
 export const DEFAULT_TRASH_DAYS = 30
+const MAX_GONE_FILES = 20_000
 const CHUNK = 500
 
 type Values = Record<string, unknown>
@@ -190,7 +165,7 @@ function seededId(...parts: string[]): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`
 }
 
-export type { FileInfo, VersionEntry }
+export type { FileInfo }
 
 interface SpawnPlan {
   newId: string
@@ -258,16 +233,6 @@ function untranslatedOptions(
         : o
     }),
   }
-}
-
-/** Plantillas de brief de serie, en el idioma activo. */
-function defaultBriefTemplates(): BriefTemplate[] {
-  return DEFAULT_BRIEF_TEMPLATES.map((tpl) => ({
-    ...tpl,
-    name: t(tpl.name),
-    sections: tpl.sections.map((s) => ({ ...s, title: t(s.title), hint: t(s.hint) })),
-    tasks: tpl.tasks.map((k) => ({ ...k, title: t(k.title) })),
-  }))
 }
 
 export class DataService {
@@ -364,134 +329,17 @@ export class DataService {
     return { today: todayIn(tz, this.now()), timeZone: tz }
   }
 
-  getBriefTemplates(): BriefTemplate[] {
-    const r = briefTemplatesSchema.safeParse(this.getSetting(BRIEF_TEMPLATES_KEY))
-    return r.success ? r.data : defaultBriefTemplates()
-  }
-
-  setBriefTemplates(templates: BriefTemplate[]): BriefTemplate[] {
-    this.putSetting(BRIEF_TEMPLATES_KEY, briefTemplatesSchema.parse(templates))
-    this.emit(null)
-    return this.getBriefTemplates()
-  }
-
-  /**
-   * Brief desde una plantilla: contenido con sus secciones, fecha de entrega y tareas
-   * enlazadas al brief, con su fecha límite (fase 12).
-   */
-  createBriefFromTemplate(templateId: string, values: Values = {}): RecordRow {
-    const tpl = this.getBriefTemplates().find((x) => x.id === templateId)
-    if (!tpl) throw new AppError('INVALID_INPUT', undefined, t('Esa plantilla no existe.'))
-    const bf = (k: string) => this.listFields('brief').find((f) => f.key === k)
-    const tf = (k: string) => this.listFields('tarea').find((f) => f.key === k)
-    const today = this.ctx().today
-    const content = bf('contenido')
-    const entrega = bf('entrega')
-    const brief = this.create(
-      'brief',
-      {
-        ...values,
-        ...(content ? { [content.id]: briefDocFromTemplate(tpl) } : {}),
-        ...(entrega && tpl.dueDays !== null ? { [entrega.id]: shiftDate(today, tpl.dueDays) } : {}),
-      },
-      { title: tpl.name },
-    )
-    const toBrief = tf('brief')
-    const due = tf('fecha_limite')
-    for (const k of tpl.tasks) {
-      const task = this.create(
-        'tarea',
-        due && k.dueDays !== null ? { [due.id]: shiftDate(today, k.dueDays) } : {},
-        { title: k.title },
-      )
-      if (toBrief) this.setLinks(toBrief.id, task.id, [brief.id])
-    }
-    return this.get(brief.id)
-  }
-
-  /** Guarda el contenido de un brief como plantilla nueva (sus títulos son las secciones). */
-  saveBriefAsTemplate(recordId: string, name: string): BriefTemplate[] {
-    const r = this.get(recordId)
-    if (r.entity !== 'brief') throw new AppError('INVALID_INPUT')
-    const content = this.listFields('brief').find((f) => f.key === 'contenido')
-    const rich = content ? (r.values[content.id] as { doc?: unknown } | undefined) : undefined
-    const tpl = templateFromBriefDoc(name, rich?.doc, () => randomUUID().slice(0, 8))
-    if (!tpl.sections.length)
-      throw new AppError(
-        'INVALID_INPUT',
-        undefined,
-        t('El brief no tiene títulos: cada título del contenido se convierte en una sección.'),
-      )
-    return this.setBriefTemplates([...this.getBriefTemplates(), tpl])
-  }
-
-  /** Tarjetas y widgets de Inicio (fase 12). */
-  /** Cronómetro en marcha (D-099), guardado en la bóveda: sobrevive a cerrar la app. */
-  getTimer(): RunningTimer | null {
-    const r = runningTimerSchema.safeParse(this.getSetting(TIMER_KEY))
-    return r.success ? r.data : null
-  }
-
-  startTimer(input: TimerStart): RunningTimer {
-    if (this.getTimer())
-      throw new AppError('INVALID_INPUT', undefined, t('Ya hay un cronómetro en marcha.'))
-    const timer = { ...timerStartSchema.parse(input), startedAt: this.now().toISOString() }
-    this.putSetting(TIMER_KEY, timer)
-    this.emit(null)
-    return timer
-  }
-
-  /** Para el cronómetro y crea el registro de horas (o lo descarta si `discard`). */
-  stopTimer(discard = false): RecordRow | null {
-    const timer = this.getTimer()
-    if (!timer) return null
-    this.db.prepare('DELETE FROM settings WHERE key = ?').run(TIMER_KEY)
-    if (discard) {
-      this.emit(null)
-      return null
-    }
-    const fields = this.listFields('hora')
-    const id = (k: string) => fields.find((f) => f.key === k)?.id
-    const values: Values = {}
-    if (id('fecha')) values[id('fecha')!] = todayIn(this.zone(), this.now())
-    if (id('horas')) values[id('horas')!] = elapsedHours(timer.startedAt, this.now())
-    if (id('facturable')) values[id('facturable')!] = true
-    let rec = this.create('hora', values, { title: timer.description })
-    if (timer.clientId && id('cliente') && this.get(timer.clientId))
-      rec = this.setLinks(id('cliente')!, rec.id, [timer.clientId])
-    return rec
-  }
-
-  /** Plantillas de correo (D-098). Sin guardar, las de serie en el idioma de la app. */
-  getMailTemplates(): MailTemplate[] {
-    const r = mailTemplatesSchema.safeParse(this.getSetting(MAIL_TEMPLATES_KEY))
-    if (r.success) return r.data
-    return DEFAULT_MAIL_TEMPLATES.map((m) => ({
-      ...m,
-      name: t(m.name),
-      subject: t(m.subject),
-      body: t(m.body),
-    }))
-  }
-
-  setMailTemplates(list: MailTemplate[]): MailTemplate[] {
-    this.putSetting(MAIL_TEMPLATES_KEY, mailTemplatesSchema.parse(list))
-    this.emit(null)
-    return this.getMailTemplates()
-  }
-
+  /** Tarjetas de Inicio. */
   getHomeLayout(): HomeLayout {
     const r = homeLayoutSchema.safeParse(this.getSetting(HOME_LAYOUT_KEY))
     if (!r.success) return DEFAULT_HOME_LAYOUT
     // Las tarjetas nuevas (que el usuario aún no ha visto al personalizar) se añaden al final.
     const seen = z
       .array(z.string())
-      .catch([...LEGACY_HOME_CARDS])
-      .parse(this.getSetting(HOME_CARDS_SEEN_KEY) ?? [...LEGACY_HOME_CARDS])
-    const fresh = HOME_CARDS.filter(
-      (c) => !seen.includes(c) && !r.data.items.some((i) => i.kind === 'card' && i.id === c),
-    )
-    return { items: [...r.data.items, ...fresh.map((id) => ({ kind: 'card' as const, id }))] }
+      .catch([])
+      .parse(this.getSetting(HOME_CARDS_SEEN_KEY) ?? [])
+    const fresh = HOME_CARDS.filter((c) => !seen.includes(c) && !r.data.cards.includes(c))
+    return { cards: [...r.data.cards, ...fresh] }
   }
 
   setHomeLayout(layout: HomeLayout | null): HomeLayout {
@@ -551,27 +399,6 @@ export class DataService {
   getProfile(): Profile {
     const r = profileSchema.safeParse(this.getSetting(PROFILE_KEY) ?? {})
     return r.success ? r.data : DEFAULT_PROFILE
-  }
-
-  /**
-   * Actividad por día del último año (mapa de actividad del Perfil, D-095): cuántos
-   * cambios has hecho en tus registros (crear, editar, borrar…), según tu zona horaria.
-   */
-  activity(): { date: string; count: number }[] {
-    const { today, timeZone } = this.ctx()
-    const since = shiftDate(today, -371)
-    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone })
-    const rows = this.db
-      .prepare('SELECT at FROM history WHERE at >= ?')
-      .all(`${shiftDate(since, -1)}T00:00:00`) as { at: string }[]
-    const counts = new Map<string, number>()
-    for (const r of rows) {
-      const day = fmt.format(new Date(r.at))
-      if (day >= since && day <= today) counts.set(day, (counts.get(day) ?? 0) + 1)
-    }
-    return [...counts]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, count]) => ({ date, count }))
   }
 
   setProfile(p: Profile): Profile {
@@ -1703,7 +1530,6 @@ export class DataService {
   private hardDelete(id: string): void {
     this.db.prepare('DELETE FROM links WHERE from_id = ? OR to_id = ?').run(id, id)
     this.db.prepare('DELETE FROM history WHERE record_id = ?').run(id)
-    this.db.prepare('DELETE FROM versions WHERE record_id = ?').run(id)
     this.db.prepare('DELETE FROM search_fts WHERE record_id = ?').run(id)
     this.db.prepare('DELETE FROM records WHERE id = ?').run(id)
   }
@@ -1717,8 +1543,8 @@ export class DataService {
     const titleId = this.titleFieldId(entity)
     const withTitle = { ...values }
     if (titleId && opts.title?.trim()) withTitle[titleId] = opts.title.trim()
-    // Los pipelines (estado de una tarea, etapa de un cliente…) empiezan en su primera etapa
-    // y las listas con plantilla (lista de arranque de un cliente), con sus elementos.
+    // Los pipelines (el estado de una tarea…) empiezan en su primera etapa
+    // y las listas con plantilla (si un campo la tiene), con sus elementos.
     for (const f of this.listFields(entity)) {
       if (withTitle[f.id] !== undefined) continue
       if (f.type === 'select') {
@@ -1826,66 +1652,6 @@ export class DataService {
     return this.get(id)
   }
 
-  // --- Versiones -------------------------------------------------------------
-
-  listVersions(recordId: string): VersionEntry[] {
-    this.storedData(recordId)
-    return (
-      this.db
-        .prepare('SELECT * FROM versions WHERE record_id = ? ORDER BY number DESC')
-        .all(recordId) as {
-        id: number
-        number: number
-        note: string
-        data: string
-        created_at: string
-      }[]
-    ).map((v) => ({
-      id: v.id,
-      number: v.number,
-      note: v.note,
-      createdAt: v.created_at,
-      data: JSON.parse(v.data) as Values,
-    }))
-  }
-
-  /** Guarda el estado actual del registro como una versión nueva (v1, v2…). */
-  createVersion(recordId: string, note = ''): VersionEntry {
-    const { row, data } = this.storedData(recordId)
-    const n =
-      ((
-        this.db
-          .prepare('SELECT MAX(number) AS m FROM versions WHERE record_id = ?')
-          .get(recordId) as {
-          m: number | null
-        }
-      ).m ?? 0) + 1
-    this.db
-      .prepare(
-        'INSERT INTO versions (record_id, number, note, data, created_at) VALUES (?, ?, ?, ?, ?)',
-      )
-      .run(recordId, n, note.trim().slice(0, 500), JSON.stringify(data), this.nowIso())
-    this.emit(row.entity)
-    return this.listVersions(recordId).find((v) => v.number === n)!
-  }
-
-  /** Vuelve a los valores de una versión (se puede deshacer como cualquier edición). */
-  restoreVersion(versionId: number): RecordRow {
-    const v = this.db.prepare('SELECT * FROM versions WHERE id = ?').get(versionId) as
-      { record_id: string; data: string } | undefined
-    if (!v) throw new AppError('INVALID_INPUT', undefined, t('La versión no existe.'))
-    const { row } = this.storedData(v.record_id)
-    const snapshot = JSON.parse(v.data) as Values
-    const patch: Values = {}
-    for (const f of this.listFields(row.entity)) {
-      if (COMPUTED_TYPES.includes(f.type) || f.type === 'relation') continue
-      patch[f.id] = snapshot[f.id] ?? null
-    }
-    const title = this.titleFieldId(row.entity)
-    if (title && !patch[title]) delete patch[title]
-    return this.update(v.record_id, patch)
-  }
-
   // --- Archivos ---------------------------------------------------------------
 
   get files(): FileStore {
@@ -1968,9 +1734,9 @@ export class DataService {
   }
 
   /**
-   * Borra los archivos que ya no usa ningún registro (ni en la papelera ni en sus
-   * versiones). Los recién importados se respetan un día, por si aún no se han
-   * guardado en su registro.
+   * Borra los archivos que ya no usa ningún registro (tampoco en la papelera). Los recién
+   * importados se respetan un día, por si aún no se han guardado en su registro. Quedan
+   * apuntados para quitarlos también de la nube (D-136).
    */
   gcFiles(): number {
     if (!this.store) return 0
@@ -1992,21 +1758,12 @@ export class DataService {
         data: string
       }>)
         collect(JSON.parse(r.data) as Values)
-      for (const r of this.db.prepare('SELECT data FROM versions').iterate() as Iterable<{
-        data: string
-      }>)
-        collect(JSON.parse(r.data) as Values)
     }
     // Fondos de los temas propios (se guardan en la bóveda como cualquier archivo).
     const themes = this.getSetting('appearance.themes')
     if (Array.isArray(themes))
       for (const t of themes as { background?: { fileId?: unknown } | null }[])
         if (typeof t?.background?.fileId === 'string') used.add(t.background.fileId)
-    // Miniaturas de las creatividades de Meta (fase 6).
-    for (const r of this.db
-      .prepare('SELECT thumb_file_id AS id FROM ad_creatives WHERE thumb_file_id IS NOT NULL')
-      .iterate() as Iterable<{ id: string }>)
-      used.add(r.id)
     const limit = new Date(this.now().getTime() - 86_400_000).toISOString()
     const stale = (
       this.db.prepare('SELECT id FROM files WHERE created_at < ?').all(limit) as { id: string }[]
@@ -2014,6 +1771,14 @@ export class DataService {
     for (const r of stale) {
       this.store.remove(r.id)
       this.db.prepare('DELETE FROM files WHERE id = ?').run(r.id)
+    }
+    if (stale.length) {
+      const before = this.getSetting(GONE_FILES_KEY)
+      const gone = new Set([
+        ...(Array.isArray(before) ? (before as string[]) : []),
+        ...stale.map((r) => r.id),
+      ])
+      this.putSetting(GONE_FILES_KEY, [...gone].slice(-MAX_GONE_FILES))
     }
     return stale.length
   }
@@ -2168,7 +1933,7 @@ export class DataService {
    * Cambia los registros enlazados de un campo de relación (directo o inverso).
    * Los vínculos se guardan una sola vez, con el campo directo: un campo inverso
    * escribe en los del campo original. Si el otro lado admite un solo registro (un
-   * contacto pertenece a un cliente), enlazarlo aquí lo desengancha del anterior.
+   * producto pertenece a un proveedor), enlazarlo aquí lo desengancha del anterior.
    */
   setLinks(fieldId: string, recordId: string, toIds: string[]): RecordRow {
     const f = this.getField(fieldId)

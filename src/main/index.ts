@@ -3,7 +3,6 @@ import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { ConfigStore } from './config'
 import { getLocale, intlLocale, setLocale } from '@shared/i18n'
-import { registerDropHandler } from './ipc/drop-handler'
 import { registerIpc } from './ipc/register'
 import { runSelfTest } from './self-test'
 import {
@@ -19,12 +18,8 @@ import {
   registerReaderProtocol,
 } from './security'
 import { registerVaultProtocol } from './files/vault-protocol'
-import { ffmpegPath } from './tools/dialogs'
 import { createBackend } from './backend'
 import { electronPlatform } from './electron-platform'
-import { reportFonts } from './reports/fonts'
-import { htmlToPdf } from './reports/print'
-import { decodeHeic } from './tools/heic'
 import { desktopUpdateTarget } from './update-target'
 import { createMainWindow } from './window'
 
@@ -62,7 +57,7 @@ if (process.argv.includes('--autoprueba')) {
 } else {
   let mainWindow: BrowserWindow | null = null
 
-  // Servidores falsos de Meta, del BCE y de Google: solo en desarrollo y tests, nunca empaquetada.
+  // Servidores falsos de Google y de las versiones: solo en desarrollo y tests, nunca empaquetada.
   const testUrl = (name: string) => (!app.isPackaged && process.env[name]) || undefined
   const platform = electronPlatform(() => mainWindow)
   const backend = createBackend({
@@ -71,21 +66,14 @@ if (process.argv.includes('--autoprueba')) {
     hostname: hostname(),
     emit: (event, payload) => mainWindow?.webContents.send(event, payload),
     testUrls: {
-      graph: testUrl('CRM_TEST_GRAPH_URL'),
-      ecb: testUrl('CRM_TEST_ECB_URL'),
-      metaPollMs: testUrl('CRM_TEST_META_POLL_MS'),
       google: testUrl('CRM_TEST_GOOGLE_URL'),
     },
     // La app instalada consulta GitHub; sin empaquetar, solo un servidor falso de los tests.
     ...(app.isPackaged ? {} : { releasesUrl: testUrl('CRM_TEST_RELEASES_URL') ?? null }),
     updateTarget: desktopUpdateTarget(testUrl('CRM_TEST_UPDATE_DIR')),
-    ffmpeg: ffmpegPath,
-    decodeHeic,
-    print: htmlToPdf,
-    fonts: () => reportFonts(join(__dirname, '..')),
     readerUrl: () => readerUrl(devServerUrl),
   })
-  const { vault, sync, meta, tools } = backend
+  const { vault, sync } = backend
 
   app.on('second-instance', () => {
     if (mainWindow) {
@@ -129,7 +117,6 @@ if (process.argv.includes('--autoprueba')) {
       isAppUrl(event.senderFrame?.url ?? '', devServerUrl)
 
     registerIpc(backend.handlers, isTrustedSender)
-    registerDropHandler(tools, isTrustedSender)
 
     // Bloqueo al suspender o bloquear la sesión del sistema.
     // Al suspender no hay tiempo para subir: se sube en la próxima sincronización.
@@ -155,8 +142,6 @@ if (process.argv.includes('--autoprueba')) {
   let quitting = false
   app.on('before-quit', (event) => {
     if (quitting) return
-    meta.dispose()
-    tools.dispose()
     if (vault.status().state === 'unlocked' && sync.status().pending && sync.status().kind) {
       event.preventDefault()
       quitting = true

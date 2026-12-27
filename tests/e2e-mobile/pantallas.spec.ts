@@ -225,7 +225,7 @@ test('cada sección, la ficha nueva de cada colección y los diálogos de su cab
   const ids = await page
     .locator('[data-testid^="nav-"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)))
-  expect(ids.length).toBeGreaterThan(10)
+  expect(ids.length).toBeGreaterThanOrEqual(7)
   for (const id of ids) {
     await openSection(id)
     await check(`10-${id}`)

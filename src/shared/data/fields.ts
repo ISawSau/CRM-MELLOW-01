@@ -142,7 +142,7 @@ export const fieldConfigSchemas = {
       multiple: z.boolean().default(true),
       /**
        * Campo inverso: muestra desde el otro lado los vínculos de ese campo de relación
-       * (p. ej. «Contactos» de un cliente es el inverso de «Cliente» de un contacto).
+       * (p. ej. «Tareas» de una nota es el inverso de «Notas» de una tarea).
        */
       inverseOf: id.optional(),
     })

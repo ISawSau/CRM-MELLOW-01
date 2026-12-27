@@ -64,27 +64,25 @@ test('crea la bóveda sin elegir carpeta y entra', async () => {
   await noHorizontalScroll()
 })
 
-test('menú lateral: se abre, navega y se cierra; sin secciones de escritorio', async () => {
+test('menú lateral: se abre, navega y se cierra', async () => {
   await page.getByTestId('mobile-menu').click()
   await expect(page.getByTestId('nav-ajustes')).toBeVisible()
-  await expect(page.getByTestId('nav-herramientas')).toHaveCount(0)
-  await expect(page.getByTestId('nav-informes')).toHaveCount(0)
   await page.waitForTimeout(400)
   await shot('04-menu')
-  await page.getByTestId('nav-facturacion').click()
+  await page.getByTestId('nav-contactos').click()
   await expect(page.getByTestId('nav-ajustes')).toBeHidden()
-  await expect(page.getByTestId('mobile-topbar')).toContainText('Facturación')
+  await expect(page.getByTestId('mobile-topbar')).toContainText('Contactos')
   await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-current', 'page')
-  await shot('05-facturacion')
+  await shot('05-contactos')
   await noHorizontalScroll()
 })
 
-test('barra inferior, un cliente nuevo en ficha a pantalla completa y «atrás»', async () => {
-  await page.getByTestId('tab-clientes').click()
-  await expect(page.getByTestId('page-cliente')).toBeVisible()
+test('barra inferior, una nota nueva en ficha a pantalla completa y «atrás»', async () => {
+  await page.getByTestId('tab-notas').click()
+  await expect(page.getByTestId('page-nota')).toBeVisible()
   await page.getByTestId('new-record').click()
   const panel = page.getByTestId('record-panel')
-  await panel.locator('#panel-title').fill('Acme Móvil')
+  await panel.locator('#panel-title').fill('Nota del móvil')
   await panel.locator('#panel-title').press('Enter')
   const box = await panel.boundingBox()
   expect(box?.width).toBe(page.viewportSize()!.width)
@@ -92,8 +90,8 @@ test('barra inferior, un cliente nuevo en ficha a pantalla completa y «atrás»
   // «Atrás» de Android cierra la ficha y después vuelve a Inicio.
   expect(await back()).toBe(true)
   await expect(panel).toHaveCount(0)
-  await expect(page.getByText('Acme Móvil')).toBeVisible()
-  await shot('07-clientes')
+  await expect(page.getByText('Nota del móvil')).toBeVisible()
+  await shot('07-notas')
   await noHorizontalScroll()
   expect(await back()).toBe(true)
   await expect(page.getByTestId('mobile-topbar')).toContainText('Inicio')
@@ -101,13 +99,13 @@ test('barra inferior, un cliente nuevo en ficha a pantalla completa y «atrás»
 })
 
 test('las demás pantallas caben a lo ancho', async () => {
-  for (const s of ['tareas', 'campanas']) {
+  for (const s of ['tareas', 'biblioteca']) {
     await page.getByTestId(`tab-${s}`).click()
     await page.waitForTimeout(500)
     await shot(`08-${s}`)
     await noHorizontalScroll()
   }
-  for (const s of ['perfil', 'analisis', 'creatividades', 'horas', 'ajustes']) {
+  for (const s of ['contactos', 'papelera', 'ajustes']) {
     await page.getByTestId('mobile-menu').click()
     await page.getByTestId(`nav-${s}`).click()
     await page.waitForTimeout(500)
@@ -123,24 +121,24 @@ test('barra inferior a tu gusto (D-129)', async () => {
   const block = page.getByTestId('mobile-tabs-settings')
   await expect(block).toBeVisible()
   const tabs = page.getByTestId('mobile-tabbar').locator('.m-tab')
-  await expect(tabs).toHaveText(['Inicio', 'Clientes', 'Tareas', 'Campañas', 'Más'])
-  await page.getByTestId('tab-remove-campanas').click()
-  await expect(page.getByTestId('tab-campanas')).toHaveCount(0)
-  await page.getByTestId('tab-add').selectOption('facturacion')
-  await expect(tabs).toHaveText(['Inicio', 'Clientes', 'Tareas', 'Facturación', 'Más'])
-  await block.getByRole('button', { name: 'Subir Facturación' }).click()
-  await expect(tabs).toHaveText(['Inicio', 'Clientes', 'Facturación', 'Tareas', 'Más'])
+  await expect(tabs).toHaveText(['Inicio', 'Biblioteca', 'Tareas', 'Notas', 'Más'])
+  await page.getByTestId('tab-remove-notas').click()
+  await expect(page.getByTestId('tab-notas')).toHaveCount(0)
+  await page.getByTestId('tab-add').selectOption('contactos')
+  await expect(tabs).toHaveText(['Inicio', 'Biblioteca', 'Tareas', 'Contactos', 'Más'])
+  await block.getByRole('button', { name: 'Subir Contactos' }).click()
+  await expect(tabs).toHaveText(['Inicio', 'Biblioteca', 'Contactos', 'Tareas', 'Más'])
   await block.scrollIntoViewIfNeeded()
   await shot('10-barra-inferior')
   await noHorizontalScroll()
-  await page.getByTestId('tab-facturacion').click()
-  await expect(page.getByTestId('mobile-topbar')).toContainText('Facturación')
-  await expect(page.getByTestId('tab-facturacion')).toHaveAttribute('aria-current', 'page')
+  await page.getByTestId('tab-contactos').click()
+  await expect(page.getByTestId('mobile-topbar')).toContainText('Contactos')
+  await expect(page.getByTestId('tab-contactos')).toHaveAttribute('aria-current', 'page')
   // Y de vuelta a las de serie.
   await page.getByTestId('mobile-menu').click()
   await page.getByTestId('nav-ajustes').click()
   await page.getByRole('button', { name: 'Volver a las de serie' }).click()
-  await expect(tabs).toHaveText(['Inicio', 'Clientes', 'Tareas', 'Campañas', 'Más'])
+  await expect(tabs).toHaveText(['Inicio', 'Biblioteca', 'Tareas', 'Notas', 'Más'])
 })
 
 test('salir de la app no la bloquea: sigue abierta el tiempo elegido (D-130)', async () => {

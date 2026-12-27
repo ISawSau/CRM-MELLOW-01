@@ -78,6 +78,9 @@ const BACKUP_LAST_KEY = 'backups.last'
 export const CHANGES_KEY = 'sync.changes'
 /** Tras restaurar una copia: lo restaurado empieza una época nueva. */
 const FORCE_PUSH_KEY = 'sync.forcePush'
+/** Archivos que ya no usa nada y hay que quitar de la nube (los apunta el motor de datos). */
+const GONE_FILES_KEY = 'sync.goneFiles'
+const GONE_PER_SYNC = 200
 /** Este equipo: con datos móviles, bajar también libros y archivos (D-131; `sync.*` no viaja). */
 const MOBILE_FILES_KEY = 'sync.mobileFiles'
 const AUTO_REASON = 'automatica'
@@ -442,16 +445,6 @@ export class SyncService {
   private config(): SyncConfig | null {
     const r = configSchema.safeParse(readSetting(this.db(), CONFIG_KEY))
     return r.success ? r.data : null
-  }
-
-  /** El cliente de Google de Drive, para reutilizarlo en Gmail (mismo proyecto). */
-  googleClient(): GoogleClient | null {
-    try {
-      const c = this.config()
-      return c?.kind === 'drive' ? { clientId: c.clientId, clientSecret: c.clientSecret } : null
-    } catch {
-      return null
-    }
   }
 
   private state(): SyncState {
@@ -991,6 +984,7 @@ export class SyncService {
       await this.pushChanges(remote)
       pulled = await this.pullChanges(remote, m)
     }
+    await this.removeGone(remote)
     await this.maybeCompact(remote, m, pulled.names, pulled.bytes)
   }
 
@@ -1304,10 +1298,12 @@ export class SyncService {
     if (this.opts.compact === false) return
     const st = this.v2()
     if (!st || st.epoch !== m.epoch) return
+    // La de la nube es de antes de una migración (D-136: 300 MB de Meta que ya no sirven).
+    const outdated = m.schema < SCHEMA_VERSION
     const many = names.length >= (this.opts.compactPacks ?? COMPACT_PACKS)
     const minBytes = this.opts.compactMinBytes ?? COMPACT_MIN_BYTES
-    if (!many && bytes < minBytes) return
-    if (!many) {
+    if (!many && !outdated && bytes < minBytes) return
+    if (!many && !outdated) {
       // Lo que pesa la instantánea de ahora (las anteriores a D-133 no lo apuntan).
       const snap =
         m.snapshot.size ??
@@ -1567,10 +1563,14 @@ export class SyncService {
   private async uploadBlobs(remote: Remote): Promise<void> {
     const vaultPath = this.vaultPath()
     const missing: { path: string; src: string; size: number }[] = []
+    // Solo los que la bóveda usa: los que sobran en la carpeta no se suben.
+    const used = new Set(
+      (this.db().prepare('SELECT id FROM files').all() as { id: string }[]).map((r) => r.id),
+    )
     for (const kind of ['files', 'thumbs'] as const) {
       const there = new Set(await remote.list(kind))
       for (const id of this.localBlobs(kind))
-        if (!there.has(`${id}.bin`)) {
+        if (used.has(id) && !there.has(`${id}.bin`)) {
           const src = join(vaultPath, kind, id.slice(0, 2), `${id}.bin`)
           missing.push({ path: `${kind}/${id}.bin`, src, size: statSync(src).size })
         }
@@ -1598,6 +1598,29 @@ export class SyncService {
       )
     }
     this.blobsChecked = true
+  }
+
+  /**
+   * Quita de la nube los archivos que ya no usa nada (D-136), unos cuantos cada vez y solo
+   * desde el ordenador. Si alguno ha vuelto (se ha añadido otra vez), se queda.
+   */
+  private async removeGone(remote: Remote): Promise<void> {
+    const gone = readSetting(this.db(), GONE_FILES_KEY)
+    if (this.opts.compact === false || !Array.isArray(gone) || !gone.length) return
+    if (await this.onMetered()) return
+    const used = this.db().prepare('SELECT 1 FROM files WHERE id = ?')
+    const batch = (gone as string[]).slice(0, GONE_PER_SYNC)
+    for (const id of batch) {
+      if (!/^[a-f0-9]{64}$/.test(id) || used.get(id)) continue
+      await remote.remove(`files/${id}.bin`)
+      await remote.remove(`thumbs/${id}.bin`)
+    }
+    // Se vuelve a leer: mientras tanto se puede haber apuntado alguno más.
+    const now = readSetting(this.db(), GONE_FILES_KEY)
+    const done = new Set(batch)
+    const rest = (Array.isArray(now) ? (now as string[]) : []).filter((id) => !done.has(id))
+    if (rest.length) writeSetting(this.db(), GONE_FILES_KEY, rest)
+    else deleteSetting(this.db(), GONE_FILES_KEY)
   }
 
   private localBlobs(kind: 'files' | 'thumbs'): string[] {

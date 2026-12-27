@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BOOK_ENTITY } from '@shared/books'
 import { BooksService } from '../../src/main/books/books-service'
+import { ChangeLog } from '../../src/main/sync/changes'
 import { SyncService, type SyncServiceOptions } from '../../src/main/sync/sync-service'
 import { VaultService } from '../../src/main/vault/vault-service'
 import { TEST_KDF, tempDir } from './helpers'
@@ -45,14 +46,14 @@ async function devices(names: string[], opts: Partial<SyncServiceOptions> = {}) 
   return { devs: out, remote }
 }
 
-const nombre = (v: VaultService) => v.data.listFields('cliente').find((f) => f.key === 'nombre')!
+const nombre = (v: VaultService) => v.data.listFields('contacto').find((f) => f.key === 'nombre')!
 const titles = (v: VaultService) =>
   v.data
-    .query('cliente')
+    .query('contacto')
     .map((r) => r.title)
     .sort()
 const client = (d: Device, title: string) =>
-  d.vault.data.create('cliente', { [nombre(d.vault).id]: title })
+  d.vault.data.create('contacto', { [nombre(d.vault).id]: title })
 const packs = (remote: string) => {
   const dir = join(remote, 'changes')
   return existsSync(dir)
@@ -126,11 +127,11 @@ describe('sincronización por cambios (D-125)', () => {
         title: 'Dune',
       },
     )
-    const color = pc.vault.data.createField('cliente', { label: 'Color', type: 'text' })
-    pc.vault.data.create('cliente', { [nombre(pc.vault).id]: 'Con color', [color.id]: 'azul' })
+    const color = pc.vault.data.createField('contacto', { label: 'Color', type: 'text' })
+    pc.vault.data.create('contacto', { [nombre(pc.vault).id]: 'Con color', [color.id]: 'azul' })
     await syncAll(devs)
     expect(phone.vault.data.files.read(file.id).equals(big)).toBe(true)
-    expect(phone.vault.data.listFields('cliente').some((f) => f.label === 'Color')).toBe(true)
+    expect(phone.vault.data.listFields('contacto').some((f) => f.label === 'Color')).toBe(true)
 
     // Leer en el móvil: el ordenador sabe por dónde va.
     const books = new BooksService(phone.vault)
@@ -295,8 +296,8 @@ describe('sincronización por cambios (D-125)', () => {
     await two.create(tempDir(), 'Dos', PASSWORD)
     vaults.push(one, two)
     expect(nombre(one).id).toBe(nombre(two).id)
-    expect(one.data.listViews('cliente').map((v) => v.id)).toEqual(
-      two.data.listViews('cliente').map((v) => v.id),
+    expect(one.data.listViews('contacto').map((v) => v.id)).toEqual(
+      two.data.listViews('contacto').map((v) => v.id),
     )
   })
 
@@ -305,7 +306,7 @@ describe('sincronización por cambios (D-125)', () => {
     await solo.create(tempDir(), 'Sola', PASSWORD)
     vaults.push(solo)
     new SyncService(solo, { hostname: 'solo', openBrowser: () => {} })
-    solo.data.create('cliente', { [nombre(solo).id]: 'Sin destino' })
+    solo.data.create('contacto', { [nombre(solo).id]: 'Sin destino' })
     const queued = (v: VaultService) =>
       (v.sqlite.prepare('SELECT COUNT(*) AS n FROM sync_outbox').get() as { n: number }).n
     expect(queued(solo)).toBe(0)
@@ -487,5 +488,79 @@ describe('cambiar de época no pierde nada (D-126)', () => {
     await a.sync.sync()
     expect(titles(a.vault)).not.toContain('Se borra')
     expect(titles(a.vault)).toContain('Hecho sin conexión')
+  })
+})
+
+describe('rediseño (D-136)', () => {
+  it('lo que mande un equipo sin actualizar no trae de vuelta clientes ni ajustes de Meta', async () => {
+    const { devs } = await devices(['portatil'])
+    const [pc] = devs as [Device]
+    const log = new ChangeLog(pc.vault.sqlite, { device: () => 'viejo0000000' })
+    const row = (id: string, entity: string) => ({
+      t: 'records',
+      k: [id],
+      ts: Date.now(),
+      d: 'viejo0000000',
+      v: { id, entity, data: '{}', created_at: 'x', updated_at: 'x', deleted_at: null },
+    })
+    const setting = (key: string) => ({
+      t: 'settings',
+      k: [key],
+      ts: Date.now(),
+      d: 'viejo0000000',
+      v: { key, value: '{}', updated_at: 'x' },
+    })
+    log.apply([
+      row('c1', 'cliente'),
+      row('n1', 'nota'),
+      setting('meta.config'),
+      setting('briefs.templates'),
+      setting('prueba.ok'),
+      { t: 'ad_objects', k: ['x'], ts: 1, d: 'viejo0000000', v: { id: 'x' } },
+    ])
+    const db = pc.vault.sqlite
+    expect(db.prepare('SELECT id FROM records').all()).toEqual([{ id: 'n1' }])
+    const keys = (db.prepare('SELECT key FROM settings').all() as { key: string }[]).map(
+      (r) => r.key,
+    )
+    expect(keys).toContain('prueba.ok')
+    expect(keys.filter((k) => /^(meta|briefs)\./.test(k))).toEqual([])
+  })
+
+  it('una instantánea de antes de la migración se sustituye por la ligera', async () => {
+    const { devs, remote } = await devices(['portatil', 'movil'])
+    const [pc, phone] = devs as [Device, Device]
+    client(pc, 'Acme')
+    await syncAll(devs)
+    const file = join(remote, 'sync.json')
+    const m = JSON.parse(readFileSync(file, 'utf8')) as { schema: number; snapshot: { id: string } }
+    writeFileSync(file, JSON.stringify({ ...m, schema: m.schema - 1 }))
+    await pc.sync.sync()
+    const next = JSON.parse(readFileSync(file, 'utf8')) as typeof m
+    expect(next.schema).toBe(m.schema)
+    expect(next.snapshot.id).not.toBe(m.snapshot.id)
+    // Una vez basta, y el otro equipo sigue igual.
+    await syncAll(devs)
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ snapshot: next.snapshot })
+    expect(titles(phone.vault)).toEqual(['Acme'])
+  })
+
+  it('los archivos que ya no usa nada se quitan también de la nube', async () => {
+    const { devs, remote } = await devices(['portatil'])
+    const [pc] = devs as [Device]
+    const campo = pc.vault.data.listFields('tarea').find((f) => f.key === 'adjuntos')!.id
+    const keep = pc.vault.data.importBuffer('queda.txt', Buffer.from('queda'))
+    const gone = pc.vault.data.importBuffer('sobra.txt', Buffer.from('sobra'))
+    pc.vault.data.create('tarea', { [campo]: [keep] }, { title: 'Con archivo' })
+    await pc.sync.sync()
+    const there = (id: string) => existsSync(join(remote, 'files', `${id}.bin`))
+    expect([there(keep.id), there(gone.id)]).toEqual([true, true])
+    pc.vault.sqlite.prepare("UPDATE files SET created_at = '2020-01-01T00:00:00.000Z'").run()
+    expect(pc.vault.data.gcFiles()).toBe(1)
+    await pc.sync.sync()
+    expect([there(keep.id), there(gone.id)]).toEqual([true, false])
+    expect(
+      pc.vault.sqlite.prepare("SELECT 1 FROM settings WHERE key = 'sync.goneFiles'").get(),
+    ).toBeUndefined()
   })
 })

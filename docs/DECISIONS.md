@@ -1340,3 +1340,25 @@ El usuario enseñó una página de un libro con el aspecto de uno impreso (letra
   - unidad: los valores por defecto, los dos formatos y el paso de las preferencias antiguas;
   - escritorio: el EPUB se abre con una sola columna y la letra clásica, y «El de antes» pone dos;
   - móvil: la ficha de un EPUB de nombre largo muestra el título entero y el visor, el nombre entero y «Guardar una copia» dentro de la pantalla.
+
+### D-136 · Rediseño: fuera el media buying (v0.21.0)
+
+El usuario ya no se dedica tanto al media buying y usa la app sobre todo para leer. Pidió una app «sin tanto relleno»: quitar Meta, clientes y todo lo que colgaba de ellos, mejorar el lector al máximo y añadir finanzas; dejar notas, tareas y contactos, y borrar los datos antiguos («los contactos no los toques»).
+
+- **Tres versiones, en este orden:** limpieza (0.21), lector (0.22) y finanzas (0.23). Cada una se puede usar por sí sola.
+- **Qué se quita:** Meta (conexión, campañas, métricas), análisis y alertas, clientes, briefs, creatividades, tests A/B, facturas, gastos, horas y cronómetro, documentos, informes en PDF, Gmail y plantillas de correo, herramientas de imagen, vídeo y PDF, versiones de registros y el perfil tipo GitHub. Con ellos se van ECharts, FFmpeg, libheif, utif2 y simple-icons. pdf-lib queda solo para los tests.
+- **Qué se queda:** motor de datos, colecciones, biblioteca y lector, tareas, notas, contactos, temas, sincronización, copias y actualizaciones.
+- **Migración 0010:**
+  - la copia automática de siempre se hace antes de tocar nada;
+  - borra los registros de esas entidades (también los de la papelera), sus campos, vistas, historial, vínculos y búsqueda, los ajustes de esos módulos (con los tokens de Meta y Gmail) y las tablas de Meta;
+  - **contactos:** el cliente enlazado pasa a «Empresa», un campo de texto con su nombre. El id del campo es el que daría la siembra de serie, así dos equipos que se actualizan a la vez acaban con lo mismo;
+  - en lo que se queda, también borra los campos que enlazaban con lo quitado y los resúmenes que los usaban.
+- **El archivo encoge:** SQLite no devuelve al disco el sitio de lo borrado. Tras una migración, si más de la cuarta parte (y al menos 8 MB) queda libre, se hace un `VACUUM`. Si falla por falta de sitio, la bóveda funciona igual.
+- **Sincronización:**
+  - cada equipo migra lo suyo; no viaja nada, porque la migración es igual en todos;
+  - un equipo sin actualizar rechaza los paquetes nuevos y pide actualizar, como ya hacía. Lo que mande él de clientes, briefs o ajustes de Meta no entra, para que no vuelvan a aparecer;
+  - la instantánea de la nube era la base de datos con el histórico de Meta: si es de un esquema anterior, el ordenador sube una nueva y ligera sin esperar a que «compense» (D-133);
+  - los archivos que ya no usa nada (creatividades, miniaturas de anuncios) se borraban del equipo, pero no de la nube. Ahora se apuntan al borrarlos y el ordenador los quita, 200 por sincronización, comprobando antes que nada los usa. Solo se suben los archivos que la base de datos conoce.
+- **`fx_rates` se queda vacía:** los tipos de cambio del BCE hacen falta en finanzas.
+- **Nombre e identificadores:** el nombre se elegirá aparte. `cc.yellowmellow.crm` y el nombre del paquete no cambian, para poder actualizar encima.
+- **Tests:** la migración con una bóveda como las de la 0.20 (contactos con y sin cliente, papelera, 15.000 filas de Meta), que el archivo y la instantánea encogen, que lo retirado no vuelve desde otro equipo y que los archivos sobrantes desaparecen de la nube.

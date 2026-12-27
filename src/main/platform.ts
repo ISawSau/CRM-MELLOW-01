@@ -41,7 +41,7 @@ export interface Platform {
   openExternal(url: string): void
   /**
    * Aviso del sistema (fase 14, D-107). Solo recuentos genéricos: el sistema guarda un
-   * historial de avisos fuera de la bóveda, así que nunca nombres de clientes ni anuncios.
+   * historial de avisos fuera de la bóveda, así que nunca nombres ni importes.
    */
   notify(title: string, body: string): void
   /**
@@ -63,7 +63,7 @@ export interface Platform {
   readingMode?(o: { on: boolean; volumeKeys: boolean }): void
   /**
    * ¿La red es de pago por uso (datos móviles, D-131)? Entonces la sincronización solo trae
-   * cambios y Meta no se actualiza sola. Sin esto (escritorio), nunca.
+   * cambios. Sin esto (escritorio), nunca.
    */
   isMetered?(): Promise<boolean>
   /** Enlace que vuelve a abrir la app desde el navegador (Android), o null. */

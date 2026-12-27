@@ -1,28 +1,6 @@
 import { z } from 'zod'
 import type { CloneStatus, GoogleLoginStatus } from './google'
-import { timerStartSchema, type RunningTimer } from './timer'
-import { mailTemplatesSchema, type MailTemplate } from './mail-templates'
 import { lockAnimationSchema, type LockAnimation } from './lock-animation'
-import {
-  decodeHeicSchema,
-  saveResultSchema,
-  videoJobSchema,
-  type DecodedImage,
-  type SavedResult,
-  type ToolsProgress,
-} from './tools'
-import {
-  gmailConnectSchema,
-  gmailThreadsSchema,
-  type GmailStatus,
-  type GmailThreadsResult,
-} from './gmail'
-import {
-  reportGenerateSchema,
-  reportTemplatesSchema,
-  type ReportResult,
-  type ReportTemplate,
-} from './reports'
 import { appearancePatchSchema, type Appearance } from './appearance'
 import { customThemesSchema, type Theme } from './themes'
 import { homeLayoutSchema, type HomeLayout } from './home'
@@ -30,7 +8,6 @@ import { localeSchema, type Locale } from './i18n'
 import { collectionIdSchema, collectionInputSchema } from './data/collections'
 import { FIELD_TYPES, idSchema, type FieldDef, type FileRef } from './data/fields'
 import { profileSchema, type Profile } from './profile'
-import { briefTemplatesSchema, type BriefTemplate } from './data/brief-templates'
 import type {
   DataChange,
   HistoryEntry,
@@ -40,40 +17,7 @@ import type {
   UndoState,
 } from './data/records'
 import { filterSchema, sortSchema, VIEW_KINDS, type View } from './data/views'
-import {
-  accountUpdateSchema,
-  breakdownConfigSchema,
-  creativePerfSchema,
-  metaConnectSchema,
-  metaSettingsSchema,
-  rangeFetchSchema,
-  tableQuerySchema,
-  tagPerfSchema,
-  type AdAccountInfo,
-  type AdSearchHit,
-  type CreativeLinkInfo,
-  type CreativePerfResult,
-  type MetaStatus,
-  type TableResult,
-  type TagPerfResult,
-} from './meta'
-import { metaTableSettingsSchema, type MetaTableSettings } from './meta-metrics'
-import {
-  alertsSchema,
-  analysisQuerySchema,
-  dashboardsSchema,
-  type Alert,
-  type AlertEvent,
-  type AnalysisResult,
-  type Dashboard,
-} from './analysis'
-import { billingQuerySchema, type BillingSummary } from './billing'
-import {
-  notifySettingsSchema,
-  type AbTestResult,
-  type NotifySettings,
-  type PacingRow,
-} from './growth'
+import { notifySettingsSchema, type NotifySettings } from './notify'
 import { updateSettingsSchema, type UpdateSettings, type UpdateStatus } from './updates'
 import {
   bookProgressSchema,
@@ -161,14 +105,6 @@ export interface FileInfo {
   height: number | null
   duration: number | null
   hasThumb: boolean
-}
-
-export interface VersionEntry {
-  id: number
-  number: number
-  note: string
-  createdAt: string
-  data: Record<string, unknown>
 }
 
 export interface SyncStatus {
@@ -347,9 +283,6 @@ export const ipcSchemas = {
       .optional(),
   }),
   'files:export': z.object({ id: fileId, name: z.string().min(1).max(255) }),
-  'versions:list': z.object({ recordId: idSchema }),
-  'versions:create': z.object({ recordId: idSchema, note: z.string().max(500).default('') }),
-  'versions:restore': z.object({ versionId: z.number().int().min(1) }),
   'sync:status': z.void(),
   'sync:pickFolder': z.void(),
   'sync:connectDrive': z.object({
@@ -382,19 +315,8 @@ export const ipcSchemas = {
   'updates:dismiss': z.object({ version: z.string().trim().min(1).max(32) }),
   'updates:check': z.void(),
   'updates:install': z.void(),
-  'briefs:templates': z.void(),
-  'briefs:setTemplates': z.object({ templates: briefTemplatesSchema }),
-  'briefs:createFromTemplate': z.object({ templateId: idSchema, values: values.default({}) }),
-  'briefs:saveAsTemplate': z.object({ recordId: idSchema, name: z.string().trim().min(1).max(80) }),
   'profile:get': z.void(),
   'profile:set': profileSchema,
-  'profile:activity': z.void(),
-  'mail:templates': z.void(),
-  'timer:get': z.void(),
-  'timer:start': timerStartSchema,
-  'timer:stop': z.object({ discard: z.boolean().default(false) }),
-  'mail:setTemplates': z.object({ templates: mailTemplatesSchema }),
-  'mail:addresses': z.object({ recordId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }),
   'data:update': z.object({ id: idSchema, patch: values }),
   'data:setLinks': z.object({
     fieldId: idSchema,
@@ -416,61 +338,6 @@ export const ipcSchemas = {
   'data:redo': z.void(),
   'data:undoState': z.void(),
   'data:exportCsv': z.object({ viewId: idSchema }),
-  'meta:status': z.void(),
-  'meta:connect': metaConnectSchema,
-  'meta:disconnect': z.void(),
-  'meta:accounts': z.void(),
-  'meta:refreshAccounts': z.void(),
-  'meta:updateAccount': accountUpdateSchema,
-  'meta:retryHistory': z.object({ id: z.string().regex(/^act_\d{1,30}$/) }),
-  'meta:syncNow': z.void(),
-  'meta:setSettings': metaSettingsSchema,
-  'meta:table': tableQuerySchema,
-  'meta:fetchRange': rangeFetchSchema,
-  'meta:tableSettings': z.void(),
-  'meta:setTableSettings': metaTableSettingsSchema,
-  'meta:actionTypes': z.void(),
-  'meta:setBreakdowns': z.object({
-    id: z.string().regex(/^act_\d{1,30}$/),
-    config: breakdownConfigSchema,
-  }),
-  'meta:searchAds': z.object({ text: z.string().max(200) }),
-  'meta:creativeLinks': z.object({ recordId: idSchema }),
-  'meta:setCreativeLink': z.object({
-    recordId: idSchema,
-    adId: z.string().regex(/^\d{1,30}$|^[A-Za-z0-9_]{1,40}$/),
-    linked: z.boolean(),
-  }),
-  'meta:creativePerf': creativePerfSchema,
-  'meta:abTest': z.object({ recordId: idSchema }),
-  'meta:tagPerf': tagPerfSchema,
-  'meta:autoLink': z.void(),
-  'analysis:query': analysisQuerySchema,
-  'analysis:dashboards': z.void(),
-  'analysis:setDashboards': z.object({ dashboards: dashboardsSchema }),
-  'analysis:alerts': z.void(),
-  'analysis:setAlerts': z.object({ alerts: alertsSchema }),
-  'analysis:alertValues': z.void(),
-  'analysis:events': z.void(),
-  'analysis:unseen': z.void(),
-  'analysis:markSeen': z.void(),
-  'analysis:pacing': z.void(),
-  'analysis:fatigue': z.void(),
-  'analysis:setFatigue': z.object({ enabled: z.boolean() }),
-  'billing:summary': billingQuerySchema,
-  'tools:status': z.void(),
-  'gmail:status': z.void(),
-  'gmail:connect': gmailConnectSchema,
-  'gmail:disconnect': z.void(),
-  'gmail:threads': gmailThreadsSchema,
-  'reports:templates': z.void(),
-  'reports:setTemplates': z.object({ templates: reportTemplatesSchema }),
-  'reports:generate': reportGenerateSchema,
-  'tools:save': saveResultSchema,
-  'tools:convertVideo': videoJobSchema,
-  'tools:cancel': z.object({ token: z.string().regex(/^[a-f0-9]{16}$/) }),
-  'tools:decodeHeic': decodeHeicSchema,
-  'meta:clientAccounts': z.object({ clientId: idSchema }),
   'books:readerUrl': z.void(),
   'books:progressAll': z.void(),
   'books:open': z.object({ recordId: idSchema }),
@@ -541,9 +408,6 @@ export interface IpcOutputs {
   'files:info': FileInfo | null
   'files:setMeta': FileInfo
   'files:export': string | null
-  'versions:list': VersionEntry[]
-  'versions:create': VersionEntry
-  'versions:restore': RecordRow
   'sync:status': SyncStatus
   'sync:pickFolder': SyncStatus | null
   'sync:connectDrive': SyncStatus
@@ -573,19 +437,8 @@ export interface IpcOutputs {
   'updates:dismiss': UpdateStatus
   'updates:check': UpdateStatus
   'updates:install': UpdateStatus
-  'briefs:templates': BriefTemplate[]
-  'briefs:setTemplates': BriefTemplate[]
-  'briefs:createFromTemplate': RecordRow
-  'briefs:saveAsTemplate': BriefTemplate[]
   'profile:get': Profile
   'profile:set': Profile
-  'profile:activity': { date: string; count: number }[]
-  'mail:templates': MailTemplate[]
-  'timer:get': RunningTimer | null
-  'timer:start': RunningTimer
-  'timer:stop': RecordRow | null
-  'mail:setTemplates': MailTemplate[]
-  'mail:addresses': string[]
   'data:update': RecordRow
   'data:setLinks': RecordRow
   'data:duplicate': RecordRow
@@ -601,54 +454,6 @@ export interface IpcOutputs {
   'data:undoState': UndoState
   /** Ruta donde se guardó el CSV, o null si se canceló. */
   'data:exportCsv': string | null
-  'meta:status': MetaStatus
-  'meta:connect': MetaStatus
-  'meta:disconnect': MetaStatus
-  'meta:accounts': AdAccountInfo[]
-  'meta:refreshAccounts': AdAccountInfo[]
-  'meta:updateAccount': AdAccountInfo[]
-  'meta:retryHistory': void
-  'meta:syncNow': MetaStatus
-  'meta:setSettings': MetaStatus
-  'meta:table': TableResult
-  'meta:fetchRange': void
-  'meta:tableSettings': MetaTableSettings
-  'meta:setTableSettings': MetaTableSettings
-  'meta:actionTypes': string[]
-  'meta:setBreakdowns': AdAccountInfo[]
-  'meta:searchAds': AdSearchHit[]
-  'meta:creativeLinks': CreativeLinkInfo[]
-  'meta:setCreativeLink': CreativeLinkInfo[]
-  'meta:creativePerf': CreativePerfResult
-  'meta:abTest': AbTestResult
-  'meta:tagPerf': TagPerfResult
-  'meta:autoLink': number
-  'analysis:query': AnalysisResult
-  'analysis:dashboards': Dashboard[]
-  'analysis:setDashboards': Dashboard[]
-  'analysis:alerts': Alert[]
-  'analysis:setAlerts': Alert[]
-  'analysis:alertValues': Record<string, number | null>
-  'analysis:events': AlertEvent[]
-  'analysis:unseen': number
-  'analysis:markSeen': void
-  'analysis:pacing': PacingRow[]
-  'analysis:fatigue': boolean
-  'analysis:setFatigue': boolean
-  'billing:summary': BillingSummary
-  'tools:status': { ffmpeg: boolean }
-  'gmail:status': GmailStatus
-  'gmail:connect': GmailStatus
-  'gmail:disconnect': GmailStatus
-  'gmail:threads': GmailThreadsResult
-  'reports:templates': ReportTemplate[]
-  'reports:setTemplates': ReportTemplate[]
-  'reports:generate': ReportResult
-  'tools:save': SavedResult | null
-  'tools:convertVideo': SavedResult | null
-  'tools:cancel': void
-  'tools:decodeHeic': DecodedImage
-  'meta:clientAccounts': AdAccountInfo[]
   /** Dirección del marco aislado que pinta los ebooks (D-123). */
   'books:readerUrl': string
   'books:progressAll': BookProgress[]
@@ -674,16 +479,10 @@ export interface IpcEvents {
   'vault:changed': VaultStatus
   'data:changed': DataChange
   'sync:changed': SyncStatus
-  'meta:changed': MetaStatus
-  /** Hay avisos de alertas nuevos o se han marcado como vistos. */
-  'analysis:changed': null
-  'gmail:changed': GmailStatus
   /** La consulta de versión nueva tiene resultado (D-114). */
   'updates:changed': null
   'vault:cloneChanged': CloneStatus
   'google:changed': GoogleLoginStatus
-  /** Avance de una conversión de vídeo. */
-  'tools:progress': ToolsProgress
   /** Ha cambiado la posición, un rato de lectura o el objetivo (biblioteca). */
   'books:changed': null
 }

@@ -20,8 +20,8 @@ export const sync: Record<string, string> = {
     'Another device uses a newer version of the app: update this one to sync.',
   'Con datos móviles, bajar también libros y archivos':
     'On mobile data, also download books and files',
-  'Con datos móviles solo viajan los cambios, las miniaturas y el archivo o libro que abras; lo demás se baja con wifi. Meta tampoco se actualiza sola con datos móviles (sí con el botón).':
-    'On mobile data only changes, thumbnails and the file or book you open are transferred; everything else downloads on Wi-Fi. Meta does not update on its own on mobile data either (the button still works).',
+  'Con datos móviles solo viajan los cambios, las miniaturas y el archivo o libro que abras; lo demás se baja con wifi.':
+    'On mobile data only changes, thumbnails and the file or book you open are transferred; everything else downloads on Wi-Fi.',
   'la base de datos entera': 'the whole database',
   'un archivo': 'a file',
   'Subir también las copias a la nube': 'Also upload backups to the cloud',

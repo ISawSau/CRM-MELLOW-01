@@ -7,10 +7,6 @@ import { MIGRATIONS } from '../../src/main/db/migrations'
 import { DataService } from '../../src/main/data/data-service'
 import { FileStore } from '../../src/main/files/file-store'
 import { matchesFilter } from '../../src/main/data/query'
-import { briefDocFromTemplate } from '../../src/shared/data/brief-templates'
-import { socialUrl } from '../../src/shared/profile'
-import { fillTemplate, gmailComposeUrl, mailtoUrl } from '../../src/shared/mail-templates'
-import { shiftDate } from '../../src/shared/data/dates'
 import type { FieldDef } from '../../src/shared/data/fields'
 import type { ComputedValue, DataChange, RecordRow } from '../../src/shared/data/records'
 import { OPS_BY_TYPE, VALUELESS_OPS, type Filter } from '../../src/shared/data/views'
@@ -60,16 +56,7 @@ describe('siembra', () => {
   it('crea los campos y vistas de Notas una sola vez', () => {
     const { db, svc } = setup()
     const keys = svc.listFields('nota').map((f) => f.key)
-    expect(keys).toEqual([
-      'titulo',
-      'contenido',
-      'tipo',
-      'etiquetas',
-      'fecha',
-      'fijada',
-      'cliente',
-      'tareas',
-    ])
+    expect(keys).toEqual(['titulo', 'contenido', 'tipo', 'etiquetas', 'fecha', 'fijada', 'tareas'])
     expect(svc.listViews('nota').map((v) => [v.name, v.kind])).toEqual([
       ['Todas', 'table'],
       ['Por tipo', 'kanban'],
@@ -80,16 +67,16 @@ describe('siembra', () => {
     expect(kanban.config.groupBy).toBe(svc.listFields('nota')[2]!.id)
     // Abrir otra vez la bóveda no vuelve a sembrar.
     new DataService(db)
-    expect(svc.listFields('nota')).toHaveLength(8)
+    expect(svc.listFields('nota')).toHaveLength(7)
     expect(svc.listViews('nota')).toHaveLength(4)
   })
 })
 
 describe('siembra incremental (fase 2)', () => {
-  it('una bóveda de la fase 1 recibe Clientes, Contactos y el campo Cliente en Notas', () => {
+  it('una bóveda de la fase 1 recibe Contactos, Tareas y su campo en Notas', () => {
     const { db } = setup()
-    // Simula la fase 1: solo Notas, sin el campo «cliente», con la marca antigua.
-    db.exec("DELETE FROM field_defs WHERE entity <> 'nota' OR key = 'cliente'")
+    // Simula la fase 1: solo Notas, sin el campo «tareas», con la marca antigua.
+    db.exec("DELETE FROM field_defs WHERE entity <> 'nota' OR key = 'tareas'")
     db.exec("DELETE FROM views WHERE entity <> 'nota'")
     db.exec("DELETE FROM settings WHERE key LIKE 'data.seeded.%'")
     db.prepare(
@@ -100,24 +87,41 @@ describe('siembra incremental (fase 2)', () => {
 
     const svc = new DataService(db, { timeZone: 'Europe/Madrid', now: () => NOW })
     const nota = svc.listFields('nota')
-    expect(nota.map((f) => f.key)).toContain('cliente')
     expect(nota.find((f) => f.key === 'tipo')!.label).toBe('Clase')
     expect(svc.listViews('nota')).toHaveLength(4)
-    const cliente = svc.listFields('cliente')
-    const inverso = cliente.find((f) => f.key === 'notas')!
-    expect(inverso.config['inverseOf']).toBe(nota.find((f) => f.key === 'cliente')!.id)
-    expect(svc.listViews('cliente').map((v) => v.name)).toEqual(['Todos', 'Pipeline', 'Tarjetas'])
+    const inverso = nota.find((f) => f.key === 'tareas')!
+    const directo = svc.listFields('tarea').find((f) => f.key === 'notas')!
+    expect(inverso.config['inverseOf']).toBe(directo.id)
     expect(svc.listViews('contacto')).toHaveLength(2)
   })
 })
 
+/**
+ * Una colección «Clientes» con sus contactos (campo directo en Contactos y su inverso): lo que
+ * antes venía de serie y sigue sirviendo para probar las relaciones.
+ */
+function conClientes() {
+  const env = setup()
+  const { svc } = env
+  const col = svc
+    .createCollection({ label: 'Clientes', singular: 'Cliente', gender: 'm', letter: 'C' })
+    .find((e) => e.custom)!
+  const rel = svc.createField('contacto', {
+    label: 'Cliente',
+    type: 'relation',
+    config: { target: col.id, multiple: false },
+  })
+  svc.createInverseField(rel.id, 'Contactos', true)
+  return { ...env, CLIENTE: col.id }
+}
+
 describe('relaciones inversas', () => {
   it('un contacto pertenece a un cliente y el cliente ve sus contactos', () => {
-    const { svc } = setup()
-    const cf = (k: string) => svc.listFields('cliente').find((f) => f.key === k)!
+    const { svc, CLIENTE } = conClientes()
+    const cf = (k: string) => svc.listFields(CLIENTE).find((f) => f.key === k)!
     const kf = (k: string) => svc.listFields('contacto').find((f) => f.key === k)!
-    const acme = svc.create('cliente', { [cf('nombre').id]: 'Acme' })
-    const beta = svc.create('cliente', { [cf('nombre').id]: 'Beta' })
+    const acme = svc.create(CLIENTE, { [cf('nombre').id]: 'Acme' })
+    const beta = svc.create(CLIENTE, { [cf('nombre').id]: 'Beta' })
     const ana = svc.create('contacto', { [kf('nombre').id]: 'Ana' })
     const luis = svc.create('contacto', { [kf('nombre').id]: 'Luis' })
 
@@ -149,20 +153,20 @@ describe('relaciones inversas', () => {
   })
 
   it('crea el campo inverso de una relación nueva y filtra por él', () => {
-    const { svc } = setup()
+    const { svc, CLIENTE } = conClientes()
     const rel = svc.createField('contacto', {
       label: 'Referido por',
       type: 'relation',
-      config: { target: 'cliente', multiple: false },
+      config: { target: CLIENTE, multiple: false },
     })
     const inv = svc.createInverseField(rel.id, 'Referidos')
-    expect(inv.entity).toBe('cliente')
-    const nombre = svc.listFields('cliente').find((f) => f.key === 'nombre')!
-    const c = svc.create('cliente', { [nombre.id]: 'Acme' })
-    svc.create('cliente', { [nombre.id]: 'Beta' })
+    expect(inv.entity).toBe(CLIENTE)
+    const nombre = svc.listFields(CLIENTE).find((f) => f.key === 'nombre')!
+    const c = svc.create(CLIENTE, { [nombre.id]: 'Acme' })
+    svc.create(CLIENTE, { [nombre.id]: 'Beta' })
     const k = svc.create('contacto')
     svc.setLinks(rel.id, k.id, [c.id])
-    const hits = svc.query('cliente', {
+    const hits = svc.query(CLIENTE, {
       filters: [{ fieldId: inv.id, op: 'not_empty', value: null }],
     })
     expect(hits.map((h) => h.id)).toEqual([c.id])
@@ -173,14 +177,14 @@ describe('relaciones inversas', () => {
   })
 
   it('un resumen cuenta los contactos de cada cliente', () => {
-    const { svc } = setup()
-    const cf = (k: string) => svc.listFields('cliente').find((f) => f.key === k)!
-    const n = svc.createField('cliente', {
+    const { svc, CLIENTE } = conClientes()
+    const cf = (k: string) => svc.listFields(CLIENTE).find((f) => f.key === k)!
+    const n = svc.createField(CLIENTE, {
       label: 'Nº contactos',
       type: 'rollup',
       config: { relationField: cf('contactos').id, fn: 'count' },
     })
-    const c = svc.create('cliente')
+    const c = svc.create(CLIENTE)
     svc.setLinks(cf('contactos').id, c.id, [svc.create('contacto').id, svc.create('contacto').id])
     expect(svc.get(c.id).values[n.id]).toEqual({ value: 2 })
   })
@@ -204,69 +208,6 @@ describe('perfil', () => {
     ).toThrow()
   })
 
-  it('redes del perfil, clientes destacados y actividad por día', () => {
-    const { svc } = setup()
-    const p = svc.setProfile({
-      ...svc.getProfile(),
-      role: 'Media buyer',
-      socials: { instagram: '@yellowmellow', whatsapp: '+34 600 11 22 33', x: '' },
-      pinned: ['c1', 'c2'],
-      setupDone: true,
-    })
-    expect(p).toMatchObject({ role: 'Media buyer', pinned: ['c1', 'c2'], setupDone: true })
-    expect(socialUrl('instagram', '@yellowmellow')).toBe('https://www.instagram.com/yellowmellow')
-    expect(socialUrl('whatsapp', '+34 600 11 22 33')).toBe('https://wa.me/34600112233')
-    expect(socialUrl('discord', 'mellow')).toBeNull()
-    expect(socialUrl('discord', 'https://discord.gg/abc')).toBe('https://discord.gg/abc')
-    expect(socialUrl('x', 'javascript:alert(1)')).toBeNull()
-    expect(() =>
-      svc.setProfile({ ...svc.getProfile(), socials: { github: 'no vale con espacios' } }),
-    ).toThrow()
-    expect(() =>
-      svc.setProfile({ ...svc.getProfile(), pinned: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }),
-    ).toThrow()
-    // Cada cambio en un registro cuenta en el día (hora de Madrid).
-    svc.create('nota', {}, { title: 'Una' })
-    svc.create('nota', {}, { title: 'Otra' })
-    expect(svc.activity()).toEqual([{ date: '2026-06-15', count: 2 }])
-  })
-
-  it('plantillas de correo: las de serie, guardar y rellenar variables', () => {
-    const { svc } = setup()
-    expect(svc.getMailTemplates().map((m) => m.id)).toEqual(['seguimiento', 'informe', 'factura'])
-    const mine = { id: 'mia', name: 'Mía', subject: 'Hola {nombre}', body: '{cliente} · {nada}' }
-    expect(svc.setMailTemplates([mine])).toEqual([mine])
-    expect(() => svc.setMailTemplates([mine, mine])).toThrow()
-    expect(fillTemplate(mine.body, { cliente: 'Acme' })).toBe('Acme · {nada}')
-    const url = new URL(gmailComposeUrl(['a@b.com', 'c@d.com'], 'Hola Ana', 'Línea 1\nLínea 2'))
-    expect(url.origin).toBe('https://mail.google.com')
-    expect(url.searchParams.get('to')).toBe('a@b.com,c@d.com')
-    expect(url.searchParams.get('body')).toBe('Línea 1\nLínea 2')
-    expect(mailtoUrl(['a@b.com'], 'Hola Ana', 'x y')).toBe(
-      'mailto:a%40b.com?subject=Hola%20Ana&body=x%20y',
-    )
-  })
-
-  it('cronómetro: uno a la vez, y al pararlo crea el registro de horas del cliente', () => {
-    let now = new Date('2026-06-15T08:00:00Z')
-    const { svc } = setup({ now: () => now })
-    const acme = svc.create('cliente', {}, { title: 'Acme' })
-    expect(svc.getTimer()).toBeNull()
-    svc.startTimer({ description: 'Optimizar campañas', clientId: acme.id })
-    expect(() => svc.startTimer({ description: 'Otra', clientId: null })).toThrow(/en marcha/)
-    now = new Date('2026-06-15T09:30:00Z')
-    const rec = svc.stopTimer()!
-    expect(rec.title).toBe('Optimizar campañas')
-    const f = (k: string) => svc.listFields('hora').find((x) => x.key === k)!.id
-    expect(rec.values[f('horas')]).toBe(1.5)
-    expect(rec.values[f('fecha')]).toBe('2026-06-15')
-    expect(rec.values[f('cliente')]).toEqual([{ id: acme.id, title: 'Acme' }])
-    expect(svc.getTimer()).toBeNull()
-    svc.startTimer({ description: 'Descartar', clientId: null })
-    expect(svc.stopTimer(true)).toBeNull()
-    expect(svc.query('hora')).toHaveLength(1)
-  })
-
   it('crea un registro con título directamente', () => {
     const { svc } = setup()
     expect(svc.create('contacto', {}, { title: '  Ana  ' }).title).toBe('Ana')
@@ -286,8 +227,7 @@ describe('tareas que se repiten', () => {
 
   it('al completar una tarea semanal se crea la siguiente, y deshacer lo revierte', () => {
     const { svc, tf } = taskSetup()
-    const cf = svc.listFields('cliente').find((f) => f.key === 'nombre')!
-    const acme = svc.create('cliente', { [cf.id]: 'Acme' })
+    const nota = svc.create('nota', {}, { title: 'Acme' })
     // Hoy es lunes 15/06/2026. Informe cada lunes, con checklist.
     const t = svc.create('tarea', {
       [tf('titulo').id]: 'Informe semanal',
@@ -296,7 +236,7 @@ describe('tareas que se repiten', () => {
       [tf('checklist').id]: [{ id: 'a', text: 'Exportar datos', done: true }],
       [tf('repeticion').id]: { freq: 'weekly', weekdays: [0], mode: 'completion' },
     })
-    svc.setLinks(tf('cliente').id, t.id, [acme.id])
+    svc.setLinks(tf('notas').id, t.id, [nota.id])
     svc.update(t.id, { [tf('estado').id]: 'hecha' })
 
     const all = svc.query('tarea')
@@ -308,7 +248,7 @@ describe('tareas que se repiten', () => {
     expect(next.values[tf('checklist').id]).toEqual([
       { id: 'a', text: 'Exportar datos', done: false },
     ])
-    expect(next.values[tf('cliente').id]).toEqual([{ id: acme.id, title: 'Acme' }])
+    expect(next.values[tf('notas').id]).toEqual([{ id: nota.id, title: 'Acme' }])
     // La regla pasa a la nueva; la completada ya no genera más.
     expect(next.values[tf('repeticion').id]).toMatchObject({ freq: 'weekly' })
     expect(svc.get(t.id).values[tf('repeticion').id]).toBeUndefined()
@@ -369,82 +309,6 @@ describe('tareas que se repiten', () => {
   })
 })
 
-describe('plantillas de brief', () => {
-  it('trae una plantilla de partida, la guarda editada y genera el contenido', () => {
-    const { svc } = setup()
-    const [campana] = svc.getBriefTemplates()
-    expect(campana!.name).toBe('Brief de campaña')
-    const doc = briefDocFromTemplate(campana!)
-    expect(doc.text).toContain('Objetivo')
-    const bf = (k: string) => svc.listFields('brief').find((f) => f.key === k)!
-    const b = svc.create('brief', { [bf('contenido').id]: doc }, { title: 'Lanzamiento' })
-    expect((b.values[bf('contenido').id] as { text: string }).text).toContain('Mensajes clave')
-    svc.setBriefTemplates([
-      { ...campana!, name: 'Mi brief', sections: campana!.sections.slice(0, 2) },
-    ])
-    expect(svc.getBriefTemplates()[0]).toMatchObject({ name: 'Mi brief' })
-    expect(() =>
-      svc.setBriefTemplates([
-        { ...campana!, sections: [{ id: 'x', title: '', kind: 'text', hint: '' }] },
-      ]),
-    ).toThrow()
-  })
-})
-
-describe('plantillas de brief (fase 12)', () => {
-  it('crear desde plantilla pone la entrega y crea las tareas enlazadas al brief', () => {
-    const { svc } = setup()
-    const today = '2026-06-15'
-    const [campana] = svc.getBriefTemplates()
-    expect(campana!.dueDays).toBe(7)
-    expect(campana!.tasks.map((t) => t.title)).toEqual([
-      'Revisar el brief con el cliente',
-      'Preparar las creatividades',
-    ])
-    const bf = (k: string) => svc.listFields('brief').find((f) => f.key === k)!
-    const tf = (k: string) => svc.listFields('tarea').find((f) => f.key === k)!
-    const brief = svc.createBriefFromTemplate(campana!.id)
-    expect(brief.title).toBe('Brief de campaña')
-    expect(brief.values[bf('entrega').id]).toBe(shiftDate(today, 7))
-    expect((brief.values[bf('contenido').id] as { text: string }).text).toContain(
-      'Enlaza las creatividades en el campo «Creatividades» de este brief.',
-    )
-    const tasks = svc.query('tarea', { filters: [], match: 'all', sorts: [] })
-    expect(tasks.map((t) => [t.title, t.values[tf('fecha_limite').id]]).sort()).toEqual([
-      ['Preparar las creatividades', shiftDate(today, 6)],
-      ['Revisar el brief con el cliente', shiftDate(today, 2)],
-    ])
-    for (const t of tasks)
-      expect((t.values[tf('brief').id] as { id: string }[]).map((l) => l.id)).toEqual([brief.id])
-    expect(() => svc.createBriefFromTemplate('no-existe')).toThrow(/no existe/)
-  })
-
-  it('guardar un brief como plantilla convierte sus títulos en secciones', () => {
-    const { svc } = setup()
-    const [campana] = svc.getBriefTemplates()
-    const brief = svc.createBriefFromTemplate(campana!.id)
-    const list = svc.saveBriefAsTemplate(brief.id, 'Copia del brief')
-    const t = list.at(-1)!
-    expect(t.name).toBe('Copia del brief')
-    expect(t.sections.map((s) => [s.title, s.kind, s.hint])).toEqual(
-      campana!.sections.map((s) => [s.title, s.kind, s.hint]),
-    )
-    const vacio = svc.create('brief', {}, { title: 'Vacío' })
-    expect(() => svc.saveBriefAsTemplate(vacio.id, 'X')).toThrow(/no tiene títulos/)
-  })
-
-  it('las plantillas guardadas antes de la fase 12 siguen valiendo', () => {
-    const { svc, db } = setup()
-    const old = { id: 'vieja', name: 'Vieja', sections: [{ id: 's', title: 'A', kind: 'text' }] }
-    db.prepare(
-      "INSERT INTO settings (key, value, updated_at) VALUES ('briefs.templates', ?, '')",
-    ).run(JSON.stringify([old]))
-    expect(svc.getBriefTemplates()).toEqual([
-      { ...old, sections: [{ ...old.sections[0], hint: '' }], dueDays: null, tasks: [] },
-    ])
-  })
-})
-
 describe('colecciones personalizadas (fase 12)', () => {
   const input = { label: 'Proveedores', singular: 'Proveedor', gender: 'm' as const, letter: 'V' }
 
@@ -468,18 +332,18 @@ describe('colecciones personalizadas (fase 12)', () => {
         .filter((e) => e.custom)
         .map((e) => e.id),
     ).toEqual(['col-proveedores', 'col-proveedores-2'])
-    // Campos propios y relación con clientes (con su campo inverso).
+    // Campos propios y relación con contactos (con su campo inverso).
     const precio = svc.createField(col.id, { label: 'Precio', type: 'currency' })
     const rel = svc.createField(col.id, {
-      label: 'Clientes',
+      label: 'Contactos',
       type: 'relation',
-      config: { target: 'cliente', multiple: true },
+      config: { target: 'contacto', multiple: true },
     })
     svc.createInverseField(rel.id, 'Proveedores', true)
-    const acme = svc.create('cliente', {}, { title: 'Acme' })
+    const acme = svc.create('contacto', {}, { title: 'Acme' })
     const p = svc.create(col.id, { [precio.id]: 120 }, { title: 'Imprenta Pérez' })
     svc.setLinks(rel.id, p.id, [acme.id])
-    const inv = svc.listFields('cliente').find((f) => f.label === 'Proveedores')!
+    const inv = svc.listFields('contacto').find((f) => f.label === 'Proveedores')!
     expect((svc.get(acme.id).values[inv.id] as { title: string }[]).map((l) => l.title)).toEqual([
       'Imprenta Pérez',
     ])
@@ -489,7 +353,7 @@ describe('colecciones personalizadas (fase 12)', () => {
     // No se borra con registros ni mientras otra entidad la enlace.
     expect(() => svc.deleteCollection(col.id)).toThrow(/tiene 1 registro/)
     svc.trash([p.id])
-    expect(() => svc.deleteCollection(col.id)).toThrow(/«Proveedores» de Clientes/)
+    expect(() => svc.deleteCollection(col.id)).toThrow(/«Proveedores» de Contactos/)
     svc.deleteField(inv.id)
     const after = svc.deleteCollection(col.id)
     expect(after.some((e) => e.id === col.id)).toBe(false)
@@ -523,7 +387,7 @@ describe('colecciones personalizadas (fase 12)', () => {
   })
 })
 
-describe('archivos y versiones', () => {
+describe('archivos', () => {
   it('el fondo de un tema propio no se borra como huérfano', () => {
     const { svc, db, setNow } = setup()
     const bg = svc.importBuffer('fondo.jpg', Buffer.from('imagen'))
@@ -572,31 +436,6 @@ describe('archivos y versiones', () => {
     expect(svc.gcFiles()).toBe(0)
     svc.purge([n.id])
     expect(files.exists(img.id)).toBe(false)
-  })
-
-  it('guarda versiones, las restaura y deshacer vuelve atrás', () => {
-    const { svc, byKey } = setup()
-    const t = byKey('titulo')
-    const c = byKey('contenido')
-    const doc = (text: string) => ({
-      doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] },
-      text,
-    })
-    const r = svc.create('nota', { [t.id]: 'Hook A', [c.id]: doc('Primer copy') })
-    const v1 = svc.createVersion(r.id, 'Primera')
-    expect(v1).toMatchObject({ number: 1, note: 'Primera' })
-    svc.update(r.id, { [t.id]: 'Hook B', [c.id]: doc('Segundo copy') })
-    svc.createVersion(r.id)
-    expect(svc.listVersions(r.id).map((v) => v.number)).toEqual([2, 1])
-    svc.restoreVersion(v1.id)
-    expect(svc.get(r.id).title).toBe('Hook A')
-    expect((svc.get(r.id).values[c.id] as { text: string }).text).toBe('Primer copy')
-    svc.undo()
-    expect(svc.get(r.id).title).toBe('Hook B')
-    // Las versiones se borran con el registro.
-    svc.trash([r.id])
-    svc.purge([r.id])
-    expect(() => svc.listVersions(r.id)).toThrow()
   })
 })
 
@@ -1046,10 +885,8 @@ describe('vistas y exportación', () => {
     expect(filename).toBe('Notas - Todas - 15-06-2026.csv')
     expect(csv.startsWith('﻿')).toBe(true)
     const [head, row] = csv.slice(1).split('\r\n')
-    expect(head).toBe(
-      'Título;Contenido;Tipo;Etiquetas;Fecha;Fijada;Cliente;Tareas;Precio (EUR);Margen (%)',
-    )
-    expect(row).toBe(`"'=HYPERLINK(""http://malo"")";;;;15/06/2026;Sí;;;1234,56;21,5`)
+    expect(head).toBe('Título;Contenido;Tipo;Etiquetas;Fecha;Fijada;Tareas;Precio (EUR);Margen (%)')
+    expect(row).toBe(`"'=HYPERLINK(""http://malo"")";;;;15/06/2026;Sí;;1234,56;21,5`)
   })
 })
 

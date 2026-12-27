@@ -6,11 +6,19 @@
 
 const KEY = '$b64'
 
-const hasBuffer = typeof (globalThis as { Buffer?: unknown }).Buffer === 'function'
+/** El Buffer de Node, si lo hay (en la interfaz no existe). */
+const NodeBuffer = (
+  globalThis as {
+    Buffer?: {
+      from(data: ArrayBufferLike, offset: number, length: number): { toString(enc: string): string }
+      from(text: string, enc: string): Uint8Array
+    }
+  }
+).Buffer
 
 function toBase64(bytes: Uint8Array): string {
-  if (hasBuffer)
-    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')
+  if (NodeBuffer)
+    return NodeBuffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')
   let bin = ''
   for (let i = 0; i < bytes.length; i += 0x8000)
     bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
@@ -18,8 +26,8 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 function fromBase64(text: string): Uint8Array {
-  if (hasBuffer) {
-    const b = Buffer.from(text, 'base64')
+  if (NodeBuffer) {
+    const b = NodeBuffer.from(text, 'base64')
     return new Uint8Array(b.buffer, b.byteOffset, b.byteLength)
   }
   const bin = atob(text)

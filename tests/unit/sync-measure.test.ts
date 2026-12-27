@@ -8,8 +8,6 @@ import type { FetchLike } from '../../src/main/sync/remote'
 import { SyncService, type SyncServiceOptions } from '../../src/main/sync/sync-service'
 import { VaultService } from '../../src/main/vault/vault-service'
 import { fakeDrive } from '../support/fake-drive'
-import { GOOD_TOKEN } from './meta-fake'
-import { setup as metaSetup } from './meta-setup'
 import { TEST_KDF, tempDir } from './helpers'
 
 /**
@@ -165,8 +163,8 @@ describe('cuánto mueve la sincronización (D-131)', () => {
       minPushGapMs: 60_000,
     }))
     const [pc] = devs as [(typeof devs)[0]]
-    const nombre = pc.vault.data.listFields('cliente').find((f) => f.key === 'nombre')!.id
-    const r = pc.vault.data.create('cliente', { [nombre]: 'Uno' })
+    const nombre = pc.vault.data.listFields('nota').find((f) => f.key === 'titulo')!.id
+    const r = pc.vault.data.create('nota', { [nombre]: 'Uno' })
     await pc.sync.sync('auto')
     // Una subida recién hecha: lo siguiente espera al hueco.
     pc.vault.data.update(r.id, { [nombre]: 'Dos' })
@@ -261,49 +259,6 @@ describe('cuánto mueve la sincronización (D-131)', () => {
     const quiet = phone.meter.calls
     expect(quiet).toBeLessThanOrEqual(4)
   })
-
-  it('Meta no se actualiza sola con datos móviles (a mano, sí)', async () => {
-    const s = await metaSetup()
-    cleanups.push(() => {
-      s.meta.dispose()
-      s.vault.dispose()
-    })
-    await s.meta.connect({ token: GOOD_TOKEN, appSecret: '' })
-    s.meta.updateAccount({ id: 'act_111', enabled: true })
-    await s.meta.idle()
-    const { MetaService } = await import('../../src/main/meta/meta-service')
-    const { FAKE_ECB, FAKE_GRAPH } = await import('./meta-fake')
-    let requests = 0
-    const fetchCounted = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-      requests++
-      return (s.fake.fetch as typeof fetch)(input, init)
-    }) as typeof fetch
-    let metered = true
-    s.meta.dispose()
-    const meta = new MetaService(s.vault, {
-      http: fetchCounted,
-      graphUrl: FAKE_GRAPH,
-      ecbUrl: FAKE_ECB,
-      sleep: async () => {},
-      pollMs: 0,
-      metered: () => Promise.resolve(metered),
-    })
-    cleanups.unshift(() => meta.dispose())
-    meta.start()
-    await new Promise((r) => setTimeout(r, 50))
-    await meta.idle()
-    expect(requests).toBe(0)
-    // A mano, sí.
-    await meta.syncNow()
-    expect(requests).toBeGreaterThan(0)
-    // Con wifi, sola.
-    requests = 0
-    metered = false
-    meta.start()
-    await new Promise((r) => setTimeout(r, 50))
-    await meta.idle()
-    expect(requests).toBeGreaterThan(0)
-  })
 })
 
 /** La instantánea que dice `sync.json` de la nube (id y tamaño). */
@@ -323,7 +278,7 @@ describe('la base de datos entera, solo cuando compensa (D-133)', () => {
       now: () => new Date(now),
     }))
     const [pc, phone] = devs as [(typeof devs)[0], (typeof devs)[0]]
-    // Algo de peso en la base de datos (como las métricas de Meta).
+    // Algo de peso en la base de datos (como unos años de tipos de cambio).
     const insert = pc.vault.sqlite.prepare(
       'INSERT INTO fx_rates (date, currency, rate) VALUES (?, ?, ?)',
     )
@@ -400,7 +355,7 @@ describe('la base de datos entera, solo cuando compensa (D-133)', () => {
     expect(packCount(drive)).toBeGreaterThan(0)
     expect(snapshotOf(drive).id).toBe(first.id)
     // El móvil se pone al día y sube lo suyo, pero nunca la base de datos entera.
-    phone.vault.data.create('cliente', {}, { title: 'Del móvil' })
+    phone.vault.data.create('nota', {}, { title: 'Del móvil' })
     await phone.sync.sync()
     await phone.sync.sync()
     expect(snapshotOf(drive).id).toBe(first.id)

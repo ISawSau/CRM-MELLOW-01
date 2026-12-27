@@ -80,6 +80,22 @@ export function checkpoint(db: SqliteDb): void {
   db.pragma('wal_checkpoint(TRUNCATE)')
 }
 
+/** Páginas libres a partir de las que compensa compactar (4 KB cada una: unos 8 MB). */
+const COMPACT_FREE_PAGES = 2000
+
+/**
+ * Tras una migración que borra mucho, devuelve al disco el hueco que queda: SQLite lo guarda
+ * para reutilizarlo y el archivo no encoge solo. Solo si es más de la cuarta parte.
+ */
+export function compactIfWorth(db: SqliteDb): boolean {
+  const pages = db.pragma('page_count', { simple: true }) as number
+  const free = db.pragma('freelist_count', { simple: true }) as number
+  if (free < COMPACT_FREE_PAGES || free < pages / 4) return false
+  db.exec('VACUUM')
+  checkpoint(db)
+  return true
+}
+
 /** Cierra dejando un único archivo, sin -wal ni -shm (SPEC §3). */
 export function closeDb(db: SqliteDb): void {
   if (!db.open) return

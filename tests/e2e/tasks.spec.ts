@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import {
   collectConsoleErrors,
   createVaultAndEnter,
+  drag,
   launchApp,
   todayMadrid,
   type Launched,
@@ -56,11 +57,11 @@ test('una tarea para hoy con checklist y repetición semanal', async () => {
   const add = panel().getByRole('textbox', { name: 'Añadir a Checklist' })
   await add.fill('Exportar datos')
   await add.press('Enter')
-  await add.fill('Enviar al cliente')
+  await add.fill('Enviar por correo')
   await add.press('Enter')
   // Al guardar cada elemento la lista se vuelve a pintar: se espera a que estén los dos y
   // se marca con reintento (la casilla puede cambiarse por la nueva justo al pulsarla).
-  await expect(panel().getByRole('checkbox', { name: 'Hecho: Enviar al cliente' })).toBeVisible()
+  await expect(panel().getByRole('checkbox', { name: 'Hecho: Enviar por correo' })).toBeVisible()
   const done = panel().getByRole('checkbox', { name: 'Hecho: Exportar datos' })
   await expect(async () => {
     await done.check({ timeout: 2_000 })
@@ -101,33 +102,41 @@ test('completar la tarea crea la siguiente repetición', async () => {
   await shot('21-tareas')
 })
 
-test('brief desde plantilla y tarea enlazada', async () => {
-  await page.getByTestId('nav-briefs').click()
-  await page.getByTestId('from-template').click()
-  await page.getByRole('button', { name: 'Brief de campaña' }).click()
-  await expect(panel().locator('#panel-title')).toHaveValue('Brief de campaña')
-  const content = panel().getByRole('textbox', { name: 'Contenido' })
-  await expect(content.getByRole('heading', { name: 'Objetivo' })).toBeVisible()
-  await expect(content.getByRole('heading', { name: 'Mensajes clave' })).toBeVisible()
-  await shot('22-brief')
+test('tablero: mover una tarea de columna y crear un pipeline nuevo', async () => {
+  await page.getByTestId('new-record').click()
+  await panel().locator('#panel-title').fill('Pedir muestras')
+  await panel().locator('#panel-title').press('Enter')
+  await panel().getByRole('button', { name: 'Cerrar ficha' }).click()
+  await page.getByTestId('view-tab').filter({ hasText: 'Tablero' }).click()
+  const cols = page.getByTestId('kanban-col')
+  const card = page.getByTestId('kanban-card').filter({ hasText: 'Pedir muestras' })
+  const curso = cols.filter({ hasText: 'En curso' })
+  await drag(page, card, curso)
+  await expect(curso.getByTestId('kanban-card')).toHaveCount(1)
+  await shot('22-tablero')
 
-  await panel().getByTestId('new-linked-task').click()
-  await expect(page.getByTestId('page-tarea')).toBeVisible()
-  await expect(panel().locator('#panel-title')).toHaveValue('Nueva tarea')
-  await expect(panel().getByRole('button', { name: 'Abrir Brief de campaña' })).toBeVisible()
-})
-
-test('editar las plantillas de brief en los ajustes de Briefs', async () => {
-  await page.getByTestId('nav-briefs').click()
-  await page.getByTestId('open-section-settings').click()
-  await page.getByTestId('section-tab-plantillas').click()
-  const box = page.getByTestId('brief-templates')
-  await box.getByRole('button', { name: '+ Sección' }).click()
-  await box.getByRole('textbox', { name: 'Título de la sección' }).last().fill('Presupuesto')
-  await box.getByRole('button', { name: 'Guardar plantillas' }).click()
-  await expect(page.getByTestId('toast')).toContainText('Plantillas guardadas')
-  await page.keyboard.press('Escape')
-  await expect(page.getByTestId('section-settings')).toBeHidden()
+  // Tras arrastrar, los datos se recargan: se reabre el menú si ese refresco lo cerró.
+  const addView = page.getByTestId('add-view')
+  const newPipeline = page.getByRole('button', { name: '+ Pipeline nuevo…' })
+  await expect(async () => {
+    if ((await addView.getAttribute('aria-expanded')) !== 'true') await addView.click()
+    await expect(newPipeline).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await newPipeline.click()
+  await page.getByLabel('Nombre del pipeline').fill('Lanzamiento')
+  await page.getByRole('button', { name: 'Crear', exact: true }).click()
+  // Se abre la edición de etapas del pipeline nuevo.
+  const dialog = page.getByTestId('field-dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByPlaceholder('Nueva opción').fill('Propuesta')
+  await dialog.getByRole('button', { name: 'Añadir', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Guardar' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByTestId('view-tab').filter({ hasText: 'Lanzamiento' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(cols.filter({ hasText: 'Propuesta' })).toHaveCount(1)
 })
 
 test('sin errores de consola ni de la CSP', () => {

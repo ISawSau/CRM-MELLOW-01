@@ -1,5 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { BriefTemplate } from '@shared/data/brief-templates'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { VIEW_KIND_LABELS, VIEW_KINDS, type View, type ViewKind } from '@shared/data/views'
 import { t, tn } from '@shared/i18n'
@@ -25,7 +24,7 @@ import { TableView } from './views/TableView'
 const EMPTY = new Set<string>()
 
 /**
- * Página de una entidad (de momento, Notas): pestañas de vistas guardadas,
+ * Página de una entidad (Notas, Tareas, Contactos o una colección): pestañas de vistas guardadas,
  * barra de filtros y orden, la vista elegida y el panel de la ficha.
  */
 export function DataPage({
@@ -86,7 +85,7 @@ export function DataPage({
     [view, saveView, toast],
   )
 
-  /** Valores que impone la vista (crear en «Swipe file» ya marca «Referencia»). */
+  /** Valores que impone la vista (crear en «Hoy» ya pone la fecha de hoy). */
   const viewDefaults = (): Record<string, unknown> => {
     const out: Record<string, unknown> = {}
     if (!view || view.config.match !== 'all') return out
@@ -190,33 +189,11 @@ export function DataPage({
               type="button"
               className="btn"
               onClick={() => setSettingsOpen(true)}
-              title={t(
-                entity === 'brief' ? 'Campos y plantillas de {label}' : 'Campos de {label}',
-                {
-                  label: def.label,
-                },
-              )}
+              title={t('Campos de {label}', { label: def.label })}
               data-testid="open-section-settings"
             >
               ⚙ {t('Ajustes')}
             </button>
-            {entity === 'brief' && (
-              <TemplatePicker
-                onPick={(tpl) =>
-                  void call('briefs:createFromTemplate', {
-                    templateId: tpl.id,
-                    values: viewDefaults(),
-                  })
-                    .then((r) => onOpenRecord(r.id))
-                    .catch((e: unknown) =>
-                      toast.show(
-                        e instanceof IpcCallError ? e.message : t('No se pudo crear el brief.'),
-                        'error',
-                      ),
-                    )
-                }
-              />
-            )}
             <button
               type="button"
               className="btn btn-primary"
@@ -423,7 +400,7 @@ export function DataPage({
         <NameDialog
           title={t('Pipeline nuevo')}
           label={t('Nombre del pipeline')}
-          placeholder={t('Ventas, Reclutamiento…')}
+          placeholder={t('Lanzamiento, Compras…')}
           onCancel={() => setNaming(false)}
           onSubmit={(name) => {
             setNaming(false)
@@ -442,45 +419,6 @@ export function DataPage({
         />
       )}
     </div>
-  )
-}
-
-function TemplatePicker({ onPick }: { onPick: (tpl: BriefTemplate) => void }) {
-  const templates = useQuery({
-    queryKey: ['data', 'brief-templates'],
-    queryFn: () => call('briefs:templates'),
-  })
-  return (
-    <Popover
-      label={t('Nuevo desde plantilla')}
-      button={t('Desde plantilla') + ' ▾'}
-      align="end"
-      testId="from-template"
-    >
-      {(close) => (
-        <ul className="menu">
-          {(templates.data ?? []).map((tpl) => (
-            <li key={tpl.id}>
-              <button
-                type="button"
-                className="menu-item"
-                onClick={() => {
-                  close()
-                  onPick(tpl)
-                }}
-              >
-                {tpl.name}
-              </button>
-            </li>
-          ))}
-          {templates.data?.length === 0 && (
-            <li className="faint menu-empty">
-              {t('Crea plantillas en «⚙ Ajustes» de esta sección.')}
-            </li>
-          )}
-        </ul>
-      )}
-    </Popover>
   )
 }
 
