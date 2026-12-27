@@ -167,6 +167,33 @@ test('ficha de un libro: su PDF se ve y «Guardar una copia» cabe en la pantall
   await page.keyboard.press('Escape')
 })
 
+test('ficha de un EPUB de nombre largo: el título entero y «Guardar una copia» a la vista (D-135)', async () => {
+  await page
+    .getByTestId('book-card')
+    .filter({ hasText: /título/i })
+    .getByTestId('book-details')
+    .click()
+  const panel = page.getByTestId('record-panel')
+  await expect(panel).toBeVisible()
+  // El título pasa a otra línea en lugar de cortarse.
+  const title = panel.locator('#panel-title')
+  await expect(title).toHaveValue('Un título de libro bastante largo para probar')
+  expect(
+    await title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.clientHeight > 50),
+  ).toBe(true)
+  await check('06-ficha-epub')
+  await panel.locator('.file-open').first().click()
+  await expect(page.getByTestId('file-preview')).toBeVisible()
+  await check('07-visor-epub')
+  const save = (await page.getByTestId('preview-save').boundingBox())!
+  expect(save.x + save.width).toBeLessThanOrEqual(WIDTH)
+  // El nombre del archivo, entero.
+  const name = page.getByTestId('file-preview').locator('.preview-name')
+  expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+})
+
 test('los dos lectores', async () => {
   await page.goto('/')
   await openSection('biblioteca')

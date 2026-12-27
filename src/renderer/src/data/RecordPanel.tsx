@@ -167,6 +167,7 @@ export function RecordPanel({
               value={r.values[titleField.id]}
               onCommit={(v) => void setValue(r.id, titleField, v)}
               id="panel-title"
+              wrap
             />
             <label htmlFor="panel-title" className="sr-only">
               {titleField.label}
