@@ -3,7 +3,8 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { t } from '@shared/i18n'
 import type { FileRef } from '@shared/data/fields'
 import type { ReaderTocItem } from '@shared/reader-messages'
-import { openPdf, pdfOutline, renderPdfPage } from './pdf'
+import { findText } from '@shared/text-search'
+import { markPdfPage, openPdf, pdfOutline, pdfPageText, renderPdfPage } from './pdf'
 import type { PaneEvents, PaneHandle } from './panes'
 
 /**
@@ -64,6 +65,69 @@ export function PdfPane({
   const list = useRef<HTMLDivElement>(null)
   const pageRef = useRef(page)
   const numPages = doc?.numPages ?? 0
+  // Lo que se busca se marca en cada página que se pinta.
+  const [marked, setMarked] = useState('')
+  const query = useRef('')
+  const searchId = useRef(0)
+  /** Página que se está leyendo en voz alta (null: ninguna). */
+  const spoken = useRef<number | null>(null)
+
+  const chapterOf = (n: number) =>
+    [...chapters.current].reverse().find((c) => c.page <= n)?.label ?? null
+
+  const search = async (id: number, text: string) => {
+    searchId.current = id
+    query.current = text
+    if (!doc || !text.trim()) {
+      setMarked('')
+      return
+    }
+    let total = 0
+    for (let n = 1; n <= doc.numPages; n++) {
+      const t = await pdfPageText(doc, n).catch(() => null)
+      if (searchId.current !== id) return
+      const items = findText(t?.parts ?? [], text, 300 - total).map((m) => ({
+        target: String(n),
+        chapter: chapterOf(n),
+        pre: m.pre,
+        match: m.match,
+        post: m.post,
+      }))
+      total += items.length
+      const done = total >= 300 || n === doc.numPages
+      if (items.length || n % 10 === 0 || done)
+        eventsRef.current.onFound?.({ id, items, progress: n / doc.numPages, done })
+      if (done) return
+    }
+  }
+
+  const speak = async (to: 'start' | 'next' | 'prev' | 'stop') => {
+    if (!doc || to === 'stop') {
+      spoken.current = null
+      return
+    }
+    const at = spoken.current
+    let n = to === 'start' || at === null || at !== pageRef.current ? pageRef.current : at
+    if (to !== 'start' && n === at) n += to === 'next' ? 1 : -1
+    n = Math.max(1, n)
+    for (; n <= doc.numPages; n++) {
+      const t = await pdfPageText(doc, n).catch(() => null)
+      const text = (t?.parts ?? [])
+        .join('')
+        // Palabras partidas con guion al final de la línea.
+        .replace(/(\p{L})- (?=\p{Ll})/gu, '$1')
+        .replace(/\s+/g, ' ')
+        .trim()
+      if (!text) continue
+      spoken.current = n
+      if (mode === 'continuo') scrollToPage(n)
+      setPage(n)
+      eventsRef.current.onSpeech?.({ text, lang: null })
+      return
+    }
+    spoken.current = null
+    eventsRef.current.onSpeech?.({ text: null, lang: null })
+  }
 
   // --- Abrir ---------------------------------------------------------------------
   useEffect(() => {
@@ -96,7 +160,7 @@ export function PdfPane({
   useEffect(() => {
     pageRef.current = page
     if (!numPages) return
-    const chapter = [...chapters.current].reverse().find((c) => c.page <= page)?.label ?? null
+    const chapter = chapterOf(page)
     eventsRef.current.onRelocate({
       cfi: String(page),
       fraction: numPages ? page / numPages : 0,
@@ -132,6 +196,14 @@ export function PdfPane({
       if (mode === 'continuo') scrollToPage(n)
       else setPage(n)
     },
+    search: (id, text) => void search(id, text),
+    goToMatch: (m) => {
+      const n = Number(m.target) || 1
+      setMarked(query.current)
+      if (mode === 'continuo') scrollToPage(n)
+      else setPage(n)
+    },
+    speak: (to) => void speak(to),
   }))
 
   // --- Página a página ---------------------------------------------------------------
@@ -158,7 +230,9 @@ export function PdfPane({
       zoom === 1 ? size.h - pad * 2 : null,
       CROP[crop] ?? 0,
     ).then(
-      () => {
+      async () => {
+        if (stale) return
+        if (marked) await markPdfPage(doc, page, canvas, CROP[crop] ?? 0, marked).catch(() => {})
         if (stale || !stage.current) return
         stage.current.replaceChildren(canvas)
       },
@@ -167,7 +241,7 @@ export function PdfPane({
     return () => {
       stale = true
     }
-  }, [doc, page, size, zoom, mode, crop])
+  }, [doc, page, size, zoom, mode, crop, marked])
 
   // Toques, deslizar y pellizcar (página a página).
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -245,7 +319,8 @@ export function PdfPane({
       canvas.className = 'pdf-page'
       rendered.set(n, canvas)
       void renderPdfPage(doc, n, canvas, slot.clientWidth, null, cropFraction).then(
-        () => {
+        async () => {
+          if (marked) await markPdfPage(doc, n, canvas, cropFraction, marked).catch(() => {})
           if (rendered.get(n) === canvas) slot.replaceChildren(canvas)
         },
         () => rendered.delete(n),
@@ -292,7 +367,7 @@ export function PdfPane({
       el.removeEventListener('scroll', onScroll)
       cancelAnimationFrame(raf)
     }
-  }, [doc, mode, ratio, crop])
+  }, [doc, mode, ratio, crop, marked])
 
   return (
     <div

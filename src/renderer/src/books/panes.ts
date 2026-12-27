@@ -1,4 +1,4 @@
-import type { FrameLocation, ReaderTocItem } from '@shared/reader-messages'
+import type { BookMatch, FrameLocation, ReaderTocItem } from '@shared/reader-messages'
 
 /** Lo que el lector pide a la vista del libro (ebook o PDF). */
 export interface PaneHandle {
@@ -6,6 +6,12 @@ export interface PaneHandle {
   prev(): void
   goTo(href: string): void
   goToFraction(fraction: number): void
+  /** Busca en el libro; los resultados llegan por `onFound`. Vacío: para y quita la marca. */
+  search(id: number, query: string): void
+  /** Va a un resultado y lo marca. */
+  goToMatch(m: BookMatch): void
+  /** Voz: pide el párrafo que toca (llega por `onSpeech`) o la para. */
+  speak(to: 'start' | 'next' | 'prev' | 'stop'): void
 }
 
 export interface PaneEvents {
@@ -15,4 +21,11 @@ export interface PaneEvents {
   onError(message: string): void
   onLink(href: string): void
   onEscape(): void
+  /** Ctrl+F con el libro enfocado. */
+  onFind?(): void
+  onFound?(r: { id: number; items: BookMatch[]; progress: number; done: boolean }): void
+  onNote?(n: { text: string; href: string }): void
+  /** El libro va a saltar por un enlace suyo. */
+  onJump?(): void
+  onSpeech?(s: { text: string | null; lang: string | null }): void
 }

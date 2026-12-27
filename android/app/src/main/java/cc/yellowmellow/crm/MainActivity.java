@@ -235,6 +235,17 @@ public class MainActivity extends Activity implements NativeChannel.Handler {
                     setReading(req.optBoolean("on"), req.optBoolean("volumeKeys"));
                     background(() -> NativeChannel.reply(id, true));
                     break;
+                case "speak":
+                    // Leer en voz alta (D-137): contesta al acabar la frase.
+                    if (voice == null) voice = new Voice(this);
+                    voice.speak(req.optString("text"), req.optString("lang"),
+                            (float) req.optDouble("rate", 1),
+                            (r) -> background(() -> NativeChannel.reply(id, r)));
+                    break;
+                case "stopSpeaking":
+                    if (voice != null) voice.stop();
+                    background(() -> NativeChannel.reply(id, true));
+                    break;
                 case "awake":
                     // Sincronizando con la nube (D-124): que el móvil no se bloquee a mitad.
                     awake = req.optBoolean("on");
@@ -421,6 +432,7 @@ public class MainActivity extends Activity implements NativeChannel.Handler {
     /** La pantalla sigue encendida mientras se lee o se sincroniza (D-123, D-124). */
     private boolean reading = false;
     private boolean awake = false;
+    private Voice voice = null;
 
     private void updateKeepScreenOn() {
         if (reading || awake) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -605,6 +617,7 @@ public class MainActivity extends Activity implements NativeChannel.Handler {
     protected void onDestroy() {
         unregisterReceiver(screenOff);
         NativeChannel.detach(this);
+        if (voice != null) voice.shutdown("stopped");
         if (web != null) {
             root.removeView(web);
             web.destroy();

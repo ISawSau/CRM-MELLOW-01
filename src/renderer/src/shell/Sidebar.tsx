@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { call } from '../lib/ipc'
 import { BrandEye } from '../ui/BrandEye'
 import { SectionIcon, sectionIconName } from '../ui/section-icons'
+import { useFinanceEvents, useFinanceSummary } from '../finance/hooks'
 import { t } from '@shared/i18n'
 
 function NavItem({
@@ -66,6 +67,11 @@ export function Sidebar({
     queryFn: () => call('tasks:summary'),
     refetchInterval: 5 * 60_000,
   })
+  useFinanceEvents()
+  const pendingMonth = useFinanceSummary().data?.pending
+  const monthBadge = pendingMonth
+    ? { count: 1, urgent: false, label: t('Toca repasar el mes pasado') }
+    : undefined
   const ts = tasks.data
   const taskBadge = ts
     ? {
@@ -104,7 +110,7 @@ export function Sidebar({
                 section={s}
                 current={current}
                 onSelect={onSelect}
-                badge={s.id === 'tareas' ? taskBadge : undefined}
+                badge={s.id === 'tareas' ? taskBadge : s.id === 'finanzas' ? monthBadge : undefined}
               />
             ))}
           </div>

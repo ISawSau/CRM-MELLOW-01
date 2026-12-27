@@ -235,7 +235,7 @@ export const ENTITIES: readonly EntityDef[] = [
     singular: 'libro',
     gender: 'm',
     titleKey: 'titulo',
-    seedVersion: 1,
+    seedVersion: 2,
     fields: [
       { key: 'titulo', label: 'Título', type: 'text', system: true, required: true },
       { key: 'autor', label: 'Autor', type: 'text', system: true },
@@ -260,6 +260,14 @@ export const ENTITIES: readonly EntityDef[] = [
       { key: 'terminado', label: 'Terminado', type: 'date', system: true },
       { key: 'paginas', label: 'Páginas', type: 'number', system: true, config: { decimals: 0 } },
       { key: 'notas', label: 'Notas', type: 'longtext' },
+      { key: 'serie', label: 'Serie', type: 'text', since: 2 },
+      {
+        key: 'numero',
+        label: 'Nº en la serie',
+        type: 'number',
+        config: { decimals: 1 },
+        since: 2,
+      },
     ],
     views: [
       { name: 'Estantería', kind: 'gallery', config: { cardFields: ['autor', 'estado'] } },

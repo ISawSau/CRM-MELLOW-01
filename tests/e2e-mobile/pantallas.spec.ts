@@ -212,6 +212,11 @@ test('los dos lectores', async () => {
     await page.getByTestId('reader-settings').click()
     await check(`${name}-ajustes`)
     await page.keyboard.press('Escape')
+    await page.getByTestId('reader-search').click()
+    await page.getByTestId('reader-search-input').fill('pagina 2')
+    await expect(page.getByTestId('reader-search-status')).toHaveText(/resultado|Nada/)
+    await check(`${name}-buscar`)
+    await page.keyboard.press('Escape')
     await page.getByTestId('reader-close').click()
     await expect(page.getByTestId('reader')).toHaveCount(0)
   }
@@ -221,6 +226,8 @@ test('cada sección, la ficha nueva de cada colección y los diálogos de su cab
   test.setTimeout(240_000)
   await page.goto('/')
   await expect(page.getByTestId('shell')).toBeVisible()
+  // Al entrar se abre el libro que se estaba leyendo (D-137): se cierra para seguir.
+  await page.getByTestId('reader-close').click()
   await page.getByTestId('mobile-menu').click()
   const ids = await page
     .locator('[data-testid^="nav-"]')

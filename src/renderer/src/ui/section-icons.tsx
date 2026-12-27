@@ -291,6 +291,7 @@ export const DEFAULT_SECTION_ICONS: Record<string, string> = {
   notas: 'notebook-pen',
   contactos: 'contact',
   tareas: 'list-todo',
+  finanzas: 'wallet',
   biblioteca: 'book-open',
   papelera: 'trash-2',
   ajustes: 'settings',

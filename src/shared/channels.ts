@@ -110,6 +110,18 @@ export const IPC_CHANNELS = [
   'books:prefs',
   'books:setPrefs',
   'books:readingMode',
+  'books:speak',
+  'books:stopSpeaking',
+  'finance:summary',
+  'finance:month',
+  'finance:save',
+  'finance:remove',
+  'finance:setDone',
+  'finance:addFixed',
+  'finance:settings',
+  'finance:setSettings',
+  'finance:refreshRates',
+  'finance:exportCsv',
 ] as const
 
 export const IPC_EVENTS = [
@@ -120,4 +132,5 @@ export const IPC_EVENTS = [
   'vault:cloneChanged',
   'google:changed',
   'books:changed',
+  'finance:changed',
 ] as const

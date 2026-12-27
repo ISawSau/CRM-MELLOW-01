@@ -114,16 +114,28 @@ export type ReadingGoal = z.infer<typeof readingGoalSchema>
 
 // --- Apariencia del lector ------------------------------------------------------------
 
-export const READER_THEMES = ['app', 'papel', 'sepia', 'noche', 'negro'] as const
+export const READER_THEMES = [
+  'app',
+  'papel',
+  'crema',
+  'sepia',
+  'gris',
+  'azul',
+  'noche',
+  'negro',
+  'propio',
+] as const
 export type ReaderTheme = (typeof READER_THEMES)[number]
 /**
- * Tipos de letra (D-124): el del libro, los del sistema y cuatro que van dentro de la app
- * (licencia OFL) para leer mejor: Tinos (la clásica, del estilo de Times, D-135), Literata
+ * Tipos de letra (D-124): el del libro, los del sistema y cinco que van dentro de la app
+ * (licencia OFL) para leer mejor: Tinos (la clásica, del estilo de Times, D-135), EB Garamond
+ * (de libro antiguo), Literata
  * (hecha para leer en pantalla), Atkinson Hyperlegible (letras que no se confunden) y
  * OpenDyslexic (para dislexia o letra cansada).
  */
 export const READER_FONTS = [
   'clasica',
+  'garamond',
   'libro',
   'literata',
   'serif',
@@ -132,7 +144,7 @@ export const READER_FONTS = [
   'dislexia',
 ] as const
 export type ReaderFont = (typeof READER_FONTS)[number]
-export const BUNDLED_FONTS = ['clasica', 'literata', 'atkinson', 'dislexia'] as const
+export const BUNDLED_FONTS = ['clasica', 'garamond', 'literata', 'atkinson', 'dislexia'] as const
 export type BundledFont = (typeof BUNDLED_FONTS)[number]
 export function isBundledFont(f: string): f is BundledFont {
   return (BUNDLED_FONTS as readonly string[]).includes(f)
@@ -148,6 +160,8 @@ export const FONT_SIZE_MAX = 400
  */
 export const READER_PREFS_VERSION = 2
 
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
+
 export const readerPrefsSchema = z.object({
   v: z.number().int().default(READER_PREFS_VERSION),
   /** Por defecto, el formato clásico (D-135): papel blanco, letra de libro impreso, una página. */
@@ -162,11 +176,34 @@ export const readerPrefsSchema = z.object({
   lineHeight: z.number().min(1).max(2.4).default(1.4),
   /** Márgenes laterales: 0 estrechos … 3 anchos. */
   margin: z.number().int().min(0).max(3).default(1),
+  /** Márgenes de arriba y abajo: 0 estrechos … 3 muy anchos. */
+  marginY: z.number().int().min(0).max(3).default(1),
+  /** Ancho de la página, en veces el tamaño de la letra (34: unas 75-80 letras por línea). */
+  width: z.number().int().min(20).max(80).default(34),
+  /** Párrafos: como en el libro, con sangría o con hueco entre ellos. */
+  paragraphs: z.enum(['libro', 'sangria', 'espacio']).default('libro'),
+  /** Partir palabras con guiones al final de la línea. */
+  hyphens: z.boolean().default(true),
+  /** Colores del tema «A tu gusto». */
+  ownBg: hexColor.default('#f7f1e3'),
+  ownFg: hexColor.default('#2b2622'),
   justify: z.boolean().default(true),
   /** Página a página o desplazamiento continuo. */
   flow: z.enum(['paginado', 'continuo']).default('paginado'),
   /** Dos páginas a la vez si caben (ordenador y tableta en horizontal); por defecto, una. */
   spread: z.boolean().default(false),
+  /** Movimiento al pasar página. */
+  animate: z.boolean().default(true),
+  /** Línea discreta abajo cuando los controles están ocultos. */
+  info: z.enum(['nada', 'pagina', 'porcentaje', 'capitulo', 'libro']).default('pagina'),
+  /** Qué hace tocar el libro: a los lados, casi todo avanza (una mano) o al revés. */
+  taps: z.enum(['lados', 'avanza', 'reves']).default('lados'),
+  /** Al abrir la app, seguir con el libro que se está leyendo. */
+  resume: z.boolean().default(true),
+  /** Voz: velocidad. */
+  voiceRate: z.number().min(0.5).max(2.5).default(1),
+  /** «El mío»: la apariencia guardada por el usuario (null: aún no hay). */
+  mine: z.record(z.string().max(40), z.unknown()).nullable().default(null),
   /** Atenuar la pantalla (0 nada … 70 %). */
   dim: z.number().int().min(0).max(70).default(0),
   /** Android: pasar página con los botones de volumen. */
@@ -191,6 +228,41 @@ export const READER_FORMATS = {
 } as const satisfies Record<string, Partial<ReaderPrefs>>
 export type ReaderFormat = keyof typeof READER_FORMATS
 
+/** Lo que guarda «El mío»: cómo se ve la página, no cómo se maneja el lector. */
+const LOOK_KEYS = [
+  'theme',
+  'ownBg',
+  'ownFg',
+  'font',
+  'fontSize',
+  'weight',
+  'spacing',
+  'lineHeight',
+  'margin',
+  'marginY',
+  'width',
+  'paragraphs',
+  'hyphens',
+  'justify',
+  'flow',
+  'spread',
+] as const satisfies readonly (keyof ReaderPrefs)[]
+
+export function lookOf(p: ReaderPrefs): Partial<ReaderPrefs> {
+  return Object.fromEntries(LOOK_KEYS.map((k) => [k, p[k]])) as Partial<ReaderPrefs>
+}
+
+/** La apariencia guardada, comprobada (null si no hay o ya no vale). */
+export function savedLook(p: ReaderPrefs): Partial<ReaderPrefs> | null {
+  if (!p.mine) return null
+  const r = readerPrefsSchema.partial().safeParse(p.mine)
+  if (!r.success) return null
+  const known = new Set<string>(LOOK_KEYS)
+  return Object.fromEntries(
+    Object.entries(r.data).filter(([k]) => known.has(k) && k in p.mine!),
+  ) as Partial<ReaderPrefs>
+}
+
 /** El formato de un toque que coincide con estas preferencias (null: uno a medida). */
 export function readerFormatOf(p: ReaderPrefs): ReaderFormat | null {
   for (const [k, f] of Object.entries(READER_FORMATS) as [ReaderFormat, Partial<ReaderPrefs>][])
@@ -208,17 +280,22 @@ export function readerPrefsFromStored(raw: unknown): ReaderPrefs {
   return r.success ? r.data : DEFAULT_READER_PREFS
 }
 
-/** Colores de cada tema del lector (el tema «app» usa los de la interfaz). */
+/** Colores de cada tema del lector («app» usa los de la interfaz y «propio», los elegidos). */
 export const READER_THEME_COLORS: Record<
-  Exclude<ReaderTheme, 'app'>,
+  Exclude<ReaderTheme, 'app' | 'propio'>,
   { bg: string; fg: string }
 > = {
   papel: { bg: '#ffffff', fg: '#1d1b19' },
+  crema: { bg: '#fbf7ee', fg: '#2b2622' },
   sepia: { bg: '#f4ecd8', fg: '#3b2f22' },
+  gris: { bg: '#dedede', fg: '#222222' },
+  azul: { bg: '#141c2b', fg: '#c9d3e3' },
   noche: { bg: '#1f1d1b', fg: '#d8d2c8' },
   negro: { bg: '#000000', fg: '#bdb7ad' },
 }
 
 export function isDarkReaderTheme(theme: ReaderTheme, appDark: boolean): boolean {
-  return theme === 'app' ? appDark : theme === 'noche' || theme === 'negro'
+  return theme === 'app' || theme === 'propio'
+    ? appDark
+    : theme === 'azul' || theme === 'noche' || theme === 'negro'
 }

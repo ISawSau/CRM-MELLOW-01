@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.19 · 27 de diciembre de 2026
+Versión 0.21 · 27 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -222,22 +222,30 @@ Tabla genérica de vínculos (campo de relación, id de origen, id de destino, p
 
 - Pantalla de contraseña con una animación ASCII a la derecha (gravedad como en yellowmellow.cc, el ojo o la cerradura; elegible en Ajustes, D-096). Por defecto, una distinta cada vez; en el móvil va encima del formulario y se oculta con el teclado abierto (D-119).
 - **Perfil:** un bloque de Ajustes con nombre, foto, moneda y zona horaria. La foto se reduce a 256 px y va dentro de la base de datos cifrada; la zona horaria decide qué es «hoy».
-- **Inicio:** tres tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Tareas de hoy y atrasadas, y Notas recientes y fijadas.
-- **Barra lateral:** Inicio y Biblioteca; Tareas, Notas y Contactos; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
+- **Inicio:** cuatro tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Tareas de hoy y atrasadas, Este mes (finanzas) y Notas recientes y fijadas.
+- **Barra lateral:** Inicio y Biblioteca; Tareas, Notas, Contactos y Finanzas; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
 
 ### 7.2 Biblioteca y lector (fase 15)
 
 Para leer libros dentro de la app, sobre todo en el móvil (D-123). Es para leer, no para estudiar: sin subrayados, notas ni repaso.
 
-- **Libros:** PDF, EPUB, MOBI, AZW3, FB2 y CBZ, sin DRM. Se añaden desde el selector del sistema y se guardan cifrados en la bóveda como cualquier archivo. Del propio archivo salen el título, el autor y la portada, que queda como miniatura cifrada. Son registros de la colección «Biblioteca» (motor de datos): estado (por leer, leyendo, leído, abandonado), valoración, etiquetas, fechas de inicio y fin, páginas y notas, con sus vistas (estantería, tabla y kanban por estado).
+- **Libros:** PDF, EPUB, MOBI, AZW3, FB2 y CBZ, sin DRM. Se añaden desde el selector del sistema y se guardan cifrados en la bóveda como cualquier archivo. Del propio archivo salen el título, el autor y la portada, que queda como miniatura cifrada. Son registros de la colección «Biblioteca» (motor de datos): estado (por leer, leyendo, leído, abandonado), valoración, etiquetas, fechas de inicio y fin, páginas y notas, con sus vistas (estantería, tabla y kanban por estado). La estantería se busca por título, autor o serie, se ordena y se filtra por etiqueta; la serie y su número salen del propio archivo, si los trae (D-137).
 - **Sincronización:** se sincronizan como el resto de la bóveda. En el móvil se bajan siempre, aunque pasen del límite de descarga automática de archivos.
 - **Lector:** a pantalla completa.
   - En el móvil: toques a los lados o deslizar para pasar página, centro para ver u ocultar los controles, botones de volumen (opcional), pantalla siempre encendida y sin barras del sistema mientras se lee.
   - En el ordenador: flechas; una página a la vez y, si se elige, dos cuando caben.
+  - **Lector a fondo (D-137):**
+    - al abrir la app, directo al libro que se está leyendo (si se ha abierto en los últimos 14 días; se apaga en Apariencia);
+    - buscar en el libro, sin tildes ni mayúsculas, con los resultados por capítulo o página y marcados en el texto;
+    - las notas al pie se leen en una ventanita sin perder la página;
+    - tras saltar (índice, enlace, búsqueda o barra), un botón para volver;
+    - leer en voz alta con las voces del sistema, párrafo a párrafo, con pausa y velocidad;
+    - en el ordenador las barras no tapan el texto.
   - Índice, barra de avance, página, porcentaje y tiempo que queda del capítulo y del libro con tu ritmo. En los ebooks, la página es de pantalla, calculada con la letra de ahora (D-132); las posiciones de 1.500 caracteres solo salen si aún no se puede calcular.
 - **Apariencia:** temas (como la app, papel, sepia, noche, negro), letra, tamaño, interlineado, márgenes, justificado, página a página o continuo, dos páginas si caben y atenuar. Se guarda por tipo de equipo (móvil u ordenador).
   - **Formato (D-135):** por defecto, el clásico, como un libro impreso: papel blanco, letra clásica (Tinos, del estilo de Times), texto justificado con guiones, una sola página y líneas de unas 75-80 letras. «Formato → El de antes» vuelve al de hasta la 0.20.4: los colores de la app, la letra del libro y dos páginas si caben.
-  - **Letra (D-124):** la del libro, con o sin remates del sistema, o una de las que van con la app (Tinos, Literata, Atkinson Hyperlegible y OpenDyslexic, licencia OFL). Tamaño del 60 al 400 %, también con los botones A− y A+ de la barra de arriba, y vale para todos los libros, aunque fijen la letra en píxeles: el texto normal del libro pasa a ser el tamaño elegido y lo demás va en proporción (D-132). Grosor (normal, más gruesa, negrita) y espacio entre letras y palabras.
+  - **Más a tu gusto (D-137):** temas crema, gris, azul noche y uno con tus colores; ancho de la página, márgenes de arriba y abajo, párrafos con sangría o con hueco, guiones, animación, qué se ve con los controles ocultos (página, porcentaje, lo que queda o nada) y qué hace cada toque. «El mío» guarda la apariencia entera para volver a ella de un toque.
+  - **Letra (D-124):** la del libro, con o sin remates del sistema, o una de las que van con la app (Tinos, EB Garamond, Literata, Atkinson Hyperlegible y OpenDyslexic, licencia OFL). Tamaño del 60 al 400 %, también con los botones A− y A+ de la barra de arriba, y vale para todos los libros, aunque fijen la letra en píxeles: el texto normal del libro pasa a ser el tamaño elegido y lo demás va en proporción (D-132). Grosor (normal, más gruesa, negrita) y espacio entre letras y palabras.
   - **PDF:** ajuste a la pantalla, pellizco para ampliar, inversión de colores en temas oscuros y, para escaneados antiguos, realzar el texto (gris y más contraste) y recortar márgenes.
 - **Seguimiento:**
   - por dónde va cada libro, sincronizado entre equipos;
@@ -265,10 +273,15 @@ Para leer libros dentro de la app, sobre todo en el móvil (D-123). Es para leer
 
 Para saber cada mes cuánto ha entrado, cuánto ha salido y cuánto se ha apartado. Los datos reales van solo en la bóveda; aquí no se escriben cifras personales.
 
-- **Aviso mensual** para apuntar lo ingresado y lo gastado del mes que acaba.
-- **Movimientos** (ingresos, gastos y ahorro) con su historial y el resumen de cada mes.
+- **Mes:** ingresado, gastado, apartado y lo que queda; en qué se va el dinero, y la lista de movimientos. Basta con el total de ingresos y una cifra de gastos; el detalle es opcional.
+- **Movimientos:** ingreso, gasto, apartar (al ahorro) o sacar del ahorro, con fecha, concepto, categoría y de quién es (personal o LLC). Se ve todo junto o por separado.
+- **Lo que se repite cada mes** se guarda una vez y se añade a cada mes de un toque. Nada se añade solo.
+- **Aviso mensual** para apuntar lo ingresado y lo gastado el mes que acaba: en la propia sección, en la barra lateral, en Inicio y como aviso del sistema una vez al día, sin importes, hasta marcar el mes como repasado. Se elige el día o se apaga.
+- **Historial:** gráfica de los últimos 12 meses y tabla de todos.
+- **Ahorro:** porcentaje de lo ingresado que se quiere apartar (20 % de serie), para qué se ahorra, cuánto hace falta y cuántos meses quedan a este ritmo.
+- **Otras monedas:** se convierten a la del perfil con el tipo del BCE de ese día. Sin tipo, el importe se ve, pero no se suma.
 - Importes en céntimos enteros, nunca en coma flotante. Los totales se calculan a partir de los movimientos.
-- Ahorro con un objetivo. El colchón, el simulador y la inversión quedan para la fase 19, cuando el usuario empiece a invertir.
+- Exportar a CSV. El colchón, el simulador y la inversión quedan para la fase 19, cuando el usuario empiece a invertir.
 
 ### 7.6 Ajustes
 

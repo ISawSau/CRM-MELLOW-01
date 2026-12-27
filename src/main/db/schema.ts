@@ -144,6 +144,26 @@ export const fxRates = sqliteTable(
   (t) => [primaryKey({ columns: [t.date, t.currency] })],
 )
 
+/** Ingresos, gastos y ahorro. `amount`: céntimos enteros en su moneda. */
+export const movements = sqliteTable(
+  'movements',
+  {
+    id: text('id').primaryKey(),
+    date: text('date').notNull(),
+    /** ingreso | gasto | ahorro | retirada */
+    type: text('type').notNull(),
+    amount: integer('amount').notNull(),
+    currency: text('currency').notNull(),
+    /** personal | llc */
+    scope: text('scope').notNull(),
+    concept: text('concept').notNull(),
+    category: text('category').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('movements_date_idx').on(t.date)],
+)
+
 // --- Biblioteca (fase 15, D-123) -------------------------------------------------------
 
 /** Por dónde va cada libro (uno por registro de la entidad `libro`). */

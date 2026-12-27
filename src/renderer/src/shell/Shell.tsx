@@ -1,4 +1,6 @@
 import { useNarrow } from '../lib/use-narrow'
+import { FinancePage } from '../finance/FinancePage'
+import { ResumeReading } from '../books/current'
 import { LibraryPage } from '../books/LibraryPage'
 import { MobileTabBar, MobileTopBar } from './MobileBars'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -246,6 +248,8 @@ function ShellInner({ status }: { status: VaultStatus }) {
               openRecordId={openRecord}
               onOpenRecord={setOpenRecord}
             />
+          ) : current.id === 'finanzas' ? (
+            <FinancePage />
           ) : current.id === 'papelera' ? (
             <TrashPage />
           ) : current.id === 'ajustes' ? (
@@ -267,6 +271,7 @@ function ShellInner({ status }: { status: VaultStatus }) {
           <StatusBar status={status} onOpenPalette={openPalette} onSettings={goSettings} />
         )}
         <ConflictDialog />
+        <ResumeReading />
         {paletteOpen && (
           <CommandPalette
             sections={sections.all}

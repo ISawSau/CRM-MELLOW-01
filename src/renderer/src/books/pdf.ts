@@ -1,5 +1,6 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { ReaderTocItem } from '@shared/reader-messages'
+import { findText } from '@shared/text-search'
 import { fileUrl } from '../data/files'
 import { loadPdfJs } from './pdfjs'
 
@@ -83,6 +84,72 @@ export async function renderPdfPage(
   }).promise
   page.cleanup()
   return { width, height }
+}
+
+/** Los trozos de texto de una página, con un salto donde acaba cada línea. */
+export interface PdfText {
+  parts: string[]
+  /** Su sitio en la página (null: un salto). */
+  boxes: ({ transform: number[]; width: number; height: number } | null)[]
+}
+
+export async function pdfPageText(doc: PDFDocumentProxy, pageNumber: number): Promise<PdfText> {
+  const page = await doc.getPage(pageNumber)
+  const content = await page.getTextContent()
+  const out: PdfText = { parts: [], boxes: [] }
+  for (const i of content.items) {
+    if (!('str' in i)) continue
+    if (i.str) {
+      out.parts.push(i.str)
+      out.boxes.push({ transform: i.transform as number[], width: i.width, height: i.height })
+    }
+    if (i.hasEOL) {
+      out.parts.push(' ')
+      out.boxes.push(null)
+    }
+  }
+  return out
+}
+
+/** Marca en el canvas de una página los trozos que contienen lo buscado. */
+export async function markPdfPage(
+  doc: PDFDocumentProxy,
+  pageNumber: number,
+  canvas: HTMLCanvasElement,
+  crop: number,
+  query: string,
+): Promise<void> {
+  const text = await pdfPageText(doc, pageNumber)
+  const matches = findText(text.parts, query)
+  if (!matches.length) return
+  const page = await doc.getPage(pageNumber)
+  const base = page.getViewport({ scale: 1 })
+  const scale = canvas.width / (base.width * (1 - 2 * crop))
+  const viewport = page.getViewport({ scale })
+  const ctx = canvas.getContext('2d')!
+  ctx.save()
+  ctx.globalCompositeOperation = 'multiply'
+  ctx.fillStyle = 'rgb(255 205 80)'
+  for (const m of matches)
+    for (let p = m.start[0]; p <= m.end[0]; p++) {
+      const box = text.boxes[p]
+      const str = text.parts[p] ?? ''
+      if (!box || !str.length) continue
+      // Las letras miden más o menos lo mismo: basta para señalar dónde está.
+      const from = p === m.start[0] ? m.start[1] / str.length : 0
+      const to = p === m.end[0] ? m.end[1] / str.length : 1
+      const [x, y] = [box.transform[4]!, box.transform[5]!]
+      const h = box.height || 10
+      const a = viewport.convertToViewportPoint(x + box.width * from, y - h * 0.2) as number[]
+      const b = viewport.convertToViewportPoint(x + box.width * to, y + h * 0.9) as number[]
+      ctx.fillRect(
+        Math.min(a[0]!, b[0]!) - viewport.width * crop,
+        Math.min(a[1]!, b[1]!) - viewport.height * crop,
+        Math.abs(b[0]! - a[0]!),
+        Math.abs(b[1]! - a[1]!),
+      )
+    }
+  ctx.restore()
 }
 
 /** Índice del PDF (marcadores), con el número de página de cada entrada. */

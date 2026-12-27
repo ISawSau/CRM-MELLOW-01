@@ -15,6 +15,7 @@ const SANS = "system-ui, 'Segoe UI', Roboto, 'Noto Sans', 'Liberation Sans', san
  */
 export const FONT_FAMILIES: Record<Exclude<ReaderPrefs['font'], 'libro'>, string> = {
   clasica: `'${BUNDLED_FAMILY.clasica}', 'Times New Roman', 'Liberation Serif', ${SERIF}`,
+  garamond: `'${BUNDLED_FAMILY.garamond}', ${SERIF}`,
   serif: SERIF,
   sans: SANS,
   literata: `'${BUNDLED_FAMILY.literata}', ${SERIF}`,
@@ -24,7 +25,10 @@ export const FONT_FAMILIES: Record<Exclude<ReaderPrefs['font'], 'libro'>, string
 /** Márgenes laterales (hueco entre columnas), de estrechos a anchos. */
 const GAPS = [3, 6, 9, 13]
 
-function luminance(color: string): number {
+/** Márgenes de arriba y abajo, en píxeles. */
+const GAPS_Y = [18, 32, 56, 88]
+
+export function luminance(color: string): number {
   const m = /^#?([0-9a-f]{6})$/i.exec(color.trim())
   if (m) {
     const n = parseInt(m[1]!, 16)
@@ -51,6 +55,10 @@ export function readerColors(prefs: ReaderPrefs): {
   dark: boolean
 } {
   if (prefs.theme === 'app') return appColors()
+  if (prefs.theme === 'propio') {
+    const dark = luminance(prefs.ownBg) < 0.5
+    return { bg: prefs.ownBg, fg: prefs.ownFg, link: dark ? '#9cc4ff' : '#1f5fbf', dark }
+  }
   const c = READER_THEME_COLORS[prefs.theme]
   const dark = isDarkReaderTheme(prefs.theme, false)
   return { ...c, link: dark ? '#9cc4ff' : '#1f5fbf', dark }
@@ -67,6 +75,11 @@ export function frameStyle(prefs: ReaderPrefs, wide: boolean): FrameStyle {
     spacing: prefs.spacing,
     lineHeight: prefs.lineHeight,
     gap: GAPS[prefs.margin] ?? 6,
+    marginY: GAPS_Y[prefs.marginY] ?? 32,
+    width: prefs.width,
+    paragraphs: prefs.paragraphs,
+    hyphens: prefs.hyphens,
+    animated: prefs.animate,
     justify: prefs.justify,
     flow: prefs.flow === 'continuo' ? 'scrolled' : 'paginated',
     maxColumns: prefs.spread && wide ? 2 : 1,

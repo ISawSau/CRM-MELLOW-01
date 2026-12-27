@@ -10,14 +10,28 @@ import {
   READER_THEMES,
   bookFormat,
   isDarkReaderTheme,
+  lookOf,
   readerFormatOf,
+  savedLook,
   type ReaderFormat,
   type BookProgress,
   type ReaderPrefs,
 } from '@shared/books'
-import type { FileRef } from '@shared/data/fields'
+import { formatNumber } from '@shared/format'
 import { t } from '@shared/i18n'
-import type { FrameLocation, ReaderTocItem } from '@shared/reader-messages'
+import type { BookMatch, FrameLocation, ReaderTocItem } from '@shared/reader-messages'
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Headphones,
+  List,
+  Pause,
+  Play,
+  Search,
+  Undo2,
+  X,
+} from 'lucide-react'
 import { call } from '../lib/ipc'
 import { isMobile } from '../lib/platform'
 import { useToast } from '../ui/Toast'
@@ -26,29 +40,28 @@ import { durationLabel, percentLabel } from './format'
 import { useBookFile, useReaderPrefs, useReaderUrl, useReadingStats } from './hooks'
 import type { PaneEvents, PaneHandle } from './panes'
 import { PdfPane } from './PdfPane'
+import type { ReaderBook } from './shelf'
+import { NO_SEARCH, SearchPanel, type SearchState } from './SearchPanel'
 import { ReadingTracker } from './session'
+import { Speaker } from './speaker'
 import { registerFont } from './fonts'
-import { FONT_FAMILIES, frameStyle, readerColors } from './style'
-
-export interface ReaderBook {
-  id: string
-  title: string
-  author: string | null
-  file: FileRef
-  state: string | null
-  progress: BookProgress | null
-}
+import { FONT_FAMILIES, frameStyle, luminance, readerColors } from './style'
 
 const THEME_LABELS: Record<ReaderPrefs['theme'], string> = {
   app: 'Como la app',
   papel: 'Papel',
+  crema: 'Crema',
   sepia: 'Sepia',
+  gris: 'Gris',
+  azul: 'Azul noche',
   noche: 'Noche',
   negro: 'Negro',
+  propio: 'A tu gusto',
 }
 const FONT_LABELS: Record<ReaderPrefs['font'], string> = {
   clasica: 'Clásica',
   libro: 'La del libro',
+  garamond: 'Garamond',
   literata: 'Literata',
   serif: 'Con remates',
   atkinson: 'Muy legible',
@@ -68,6 +81,26 @@ const ENHANCE_LABELS: Record<ReaderPrefs['pdfEnhance'], string> = {
   contraste: 'Alto contraste',
 }
 const CROP_LABELS = ['Sin recortar', 'Un poco', 'Más', 'Mucho']
+
+const PARAGRAPH_LABELS: Record<ReaderPrefs['paragraphs'], string> = {
+  libro: 'Como el libro',
+  sangria: 'Con sangría',
+  espacio: 'Con hueco',
+}
+const INFO_LABELS: Record<ReaderPrefs['info'], string> = {
+  nada: 'Nada',
+  pagina: 'Página',
+  porcentaje: 'Porcentaje',
+  capitulo: 'Lo que queda del capítulo',
+  libro: 'Lo que queda del libro',
+}
+const TAP_LABELS: Record<ReaderPrefs['taps'], string> = {
+  lados: 'Izquierda atrás, derecha adelante',
+  avanza: 'Casi todo avanza (una mano)',
+  reves: 'Al revés',
+}
+const RATES = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2]
+const ICON = { size: 20, strokeWidth: 1.75, 'aria-hidden': true } as const
 
 /** Minutos que se tarda en leer cada «página» si aún no hay ritmo propio. */
 const DEFAULT_MIN_PER_PAGE = { pdf: 1.5, ebook: 1.1 }
@@ -132,6 +165,9 @@ function Stepper({
   )
 }
 
+/** Lo último que se está guardando: abrir otro libro (o el mismo) espera a que acabe. */
+let saving: Promise<unknown> = Promise.resolve()
+
 /**
  * Lector a pantalla completa (D-123), pensado primero para el móvil: toca a los lados para
  * pasar página (o desliza), en el centro para ver u ocultar los controles; en el ordenador,
@@ -146,7 +182,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
   const [prefs, setPrefs] = useReaderPrefs()
   const format = bookFormat(book.file.name)
   const [chrome, setChrome] = useState(true)
-  const [panel, setPanel] = useState<null | 'toc' | 'ajustes'>(null)
+  const [panel, setPanel] = useState<null | 'toc' | 'ajustes' | 'buscar'>(null)
   const [loc, setLoc] = useState<FrameLocation | null>(null)
   const [toc, setToc] = useState<ReaderTocItem[]>([])
   const [ticks, setTicks] = useState<number[]>([])
@@ -157,12 +193,21 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
   const tracker = useRef<ReadingTracker | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastLoc = useRef<FrameLocation | null>(null)
-  // La posición con la que se abrió (no cambia mientras se lee).
-  const [start] = useState(() => book.progress)
+  const [search, setSearch] = useState<SearchState>(NO_SEARCH)
+  const [note, setNote] = useState<{ text: string; href: string } | null>(null)
+  /** De dónde se ha saltado (índice, enlace, búsqueda, barra), para volver (D-137). */
+  const [jumps, setJumps] = useState<FrameLocation[]>([])
+  const turned = useRef(0)
+  const [speaking, setSpeaking] = useState<null | 'on' | 'pause'>(null)
+  const speaker = useRef<Speaker | null>(null)
+  const rate = useRef(prefs.voiceRate)
+  // La posición con la que se abrió (no cambia mientras se lee). La da el motor: la de la
+  // biblioteca puede ser de antes de la última página si se reabre enseguida (D-137).
+  const [start, setStart] = useState<BookProgress | null | undefined>(undefined)
 
   const saveProgress = useCallback(
     (l: FrameLocation) =>
-      call('books:setProgress', {
+      (saving = call('books:setProgress', {
         recordId: book.id,
         location: l.cfi,
         fraction: l.fraction,
@@ -171,13 +216,19 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
         chapter: l.chapter?.slice(0, 300) ?? null,
       })
         .then(() => qc.invalidateQueries({ queryKey: ['books', 'progress'] }))
-        .catch(() => {}),
+        .catch(() => {})),
     [book.id, qc],
   )
 
   // Abrir: estado «Leyendo», modo lectura del sistema y el rato de lectura.
   useEffect(() => {
-    void call('books:open', { recordId: book.id }).catch(() => {})
+    let closed = false
+    void saving
+      .then(() => call('books:open', { recordId: book.id }))
+      .then(
+        (p) => !closed && setStart(p),
+        () => !closed && setStart(book.progress),
+      )
     const tr = new ReadingTracker(book.id)
     tracker.current = tr
     const onResize = () => setWide(window.innerWidth >= 900)
@@ -198,6 +249,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', onHidden)
     return () => {
+      closed = true
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', onHidden)
@@ -206,6 +258,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
       void tr.stop().then(() => qc.invalidateQueries({ queryKey: ['books'] }))
       tracker.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `book.progress` solo si falla
   }, [book.id, qc, saveProgress])
 
   useEffect(() => {
@@ -215,6 +268,44 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
     () => () => void call('books:readingMode', { on: false, volumeKeys: false }).catch(() => {}),
     [],
   )
+
+  const jump = useCallback(() => {
+    const l = lastLoc.current
+    turned.current = 0
+    if (l) setJumps((j) => (j.at(-1)?.cfi === l.cfi ? j : [...j.slice(-9), l]))
+  }, [])
+  const goBack = () => {
+    const l = jumps.at(-1)
+    setJumps((j) => j.slice(0, -1))
+    if (l) pane.current?.goTo(l.cfi)
+  }
+
+  // --- Voz (D-137) ---
+  useEffect(() => {
+    rate.current = prefs.voiceRate
+  }, [prefs.voiceRate])
+  useEffect(
+    () => () => {
+      speaker.current?.stop()
+      speaker.current = null
+    },
+    [],
+  )
+  const stopSpeaking = useCallback(() => {
+    speaker.current?.stop()
+    pane.current?.speak('stop')
+    setSpeaking(null)
+  }, [])
+  const speakFrom = (to: 'start' | 'next' | 'prev') => {
+    speaker.current ??= new Speaker()
+    speaker.current.stop()
+    setSpeaking('on')
+    pane.current?.speak(to)
+  }
+  const pauseSpeaking = () => {
+    speaker.current?.stop()
+    setSpeaking('pause')
+  }
 
   const next = useCallback(() => {
     tracker.current?.touch()
@@ -229,6 +320,9 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
   const turn = useCallback(
     (dir: 1 | -1) => {
       if (isMobile()) setChrome(false)
+      setNote(null)
+      // Unas páginas después de saltar ya no hace falta el botón de volver.
+      if (++turned.current > 8) setJumps([])
       if (dir === 1) next()
       else prev()
     },
@@ -241,7 +335,11 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
       if (e.key === 'Escape') {
         e.preventDefault()
         if (panel) setPanel(null)
+        else if (note) setNote(null)
         else onClose()
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        setPanel('buscar')
       } else if (!panel && (e.key === 'ArrowRight' || e.key === 'PageDown')) {
         e.preventDefault()
         turn(1)
@@ -261,7 +359,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
       window.removeEventListener('keydown', onKey)
       delete w.__crmVolume
     }
-  }, [panel, onClose, turn, prefs.volumeKeys])
+  }, [panel, note, onClose, turn, prefs.volumeKeys])
 
   const events: PaneEvents = {
     onOpened: ({ toc: items, sectionFractions }) => {
@@ -280,16 +378,64 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
     },
     onTap: (zone) => {
       tracker.current?.touch()
-      if (panel) setPanel(null)
-      else if (zone === 'center') setChrome((c) => !c)
-      else turn(zone === 'right' ? 1 : -1)
+      if (panel) return setPanel(null)
+      if (note) return setNote(null)
+      if (zone === 'center') return setChrome((c) => !c)
+      const forward =
+        prefs.taps === 'avanza' ? true : prefs.taps === 'reves' ? zone === 'left' : zone === 'right'
+      turn(forward ? 1 : -1)
     },
     onError: (message) => setError(message),
     onLink: (href) => {
       // Como los enlaces de las notas: el sistema lo abre fuera (solo https).
       if (/^https:\/\//i.test(href)) window.open(href, '_blank', 'noreferrer')
     },
-    onEscape: () => onClose(),
+    onEscape: () => (panel ? setPanel(null) : note ? setNote(null) : onClose()),
+    onFind: () => setPanel('buscar'),
+    onJump: jump,
+    onNote: (n) => {
+      tracker.current?.touch()
+      setNote(n)
+    },
+    onFound: (r) =>
+      setSearch((st) =>
+        st.id === r.id
+          ? { ...st, items: [...st.items, ...r.items], progress: r.progress, done: r.done }
+          : st,
+      ),
+    onSpeech: ({ text, lang }) => {
+      tracker.current?.touch()
+      if (text === null) {
+        stopSpeaking()
+        toast.show(t('No hay más texto que leer.'))
+        return
+      }
+      void speaker.current
+        ?.say(text, lang, () => rate.current)
+        .then((r) => {
+          if (r === 'done') pane.current?.speak('next')
+          else if (r === 'none') {
+            stopSpeaking()
+            toast.show(
+              isMobile()
+                ? t('Este móvil no tiene ningún motor de voz. Instala uno y vuelve a probar.')
+                : t('Este equipo no tiene voces instaladas.'),
+              'error',
+            )
+          }
+        })
+    },
+  }
+
+  const runSearch = (query: string) => {
+    const id = search.id + 1
+    setSearch({ id, query, items: [], progress: 0, done: !query.trim() })
+    pane.current?.search(id, query)
+  }
+  const goToMatch = (m: BookMatch) => {
+    jump()
+    pane.current?.goToMatch(m)
+    if (window.innerWidth < 900) setPanel(null)
   }
 
   const style = useMemo(() => frameStyle(prefs, wide), [prefs, wide])
@@ -309,7 +455,9 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
     return { book: book_, chapter }
   }, [loc, stats.data, book.id, format, ticks])
 
-  const finished = !!loc && loc.fraction >= FINISHED_FRACTION && !finishedAsked
+  // Solo si se ha llegado leyendo: saltar al final (buscar, índice) no es terminarlo.
+  const finished =
+    !!loc && loc.fraction >= FINISHED_FRACTION && !finishedAsked && jumps.length === 0
   const markFinished = async () => {
     setFinishedAsked(true)
     try {
@@ -351,6 +499,27 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
         : ''
     : ''
 
+  // La línea discreta de abajo, con los controles ocultos.
+  const infoText = !loc
+    ? ''
+    : prefs.info === 'pagina'
+      ? loc.pages
+        ? `${loc.page} / ${loc.pages}`
+        : ''
+      : prefs.info === 'porcentaje'
+        ? percentLabel(loc.fraction)
+        : prefs.info === 'capitulo' && remaining?.chapter != null
+          ? t('Capítulo: quedan {time}', { time: durationLabel(remaining.chapter) })
+          : prefs.info === 'libro' && remaining?.book != null
+            ? t('Libro: quedan {time}', { time: durationLabel(remaining.book) })
+            : ''
+  const back = jumps.at(-1)
+  const panelTitle =
+    panel === 'toc' ? t('Índice') : panel === 'buscar' ? t('Buscar') : t('Apariencia')
+  const mine = savedLook(prefs)
+  const isMine =
+    !!mine && Object.entries(mine).every(([k, v]) => prefs[k as keyof ReaderPrefs] === v)
+
   return (
     <div
       className="reader"
@@ -360,6 +529,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
       data-testid="reader"
       data-theme-dark={dark}
       data-chrome={chrome}
+      data-docked={!isMobile() && wide}
       style={{ background: colors.bg, color: colors.fg }}
     >
       <div className="reader-body">
@@ -374,7 +544,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
               {t('Volver a la biblioteca')}
             </button>
           </div>
-        ) : !local.data ? (
+        ) : !local.data || start === undefined ? (
           <div className="reader-error" role="status" data-testid="reader-fetching">
             <p>{t('Bajando el libro…')}</p>
           </div>
@@ -412,7 +582,7 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
           aria-label={t('Cerrar el libro')}
           data-testid="reader-close"
         >
-          ←
+          <ArrowLeft {...ICON} />
         </button>
         <div className="reader-title">
           <strong>{book.title}</strong>
@@ -426,9 +596,18 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
             data-testid="reader-toc"
             onClick={() => setPanel(panel === 'toc' ? null : 'toc')}
           >
-            ☰
+            <List {...ICON} />
           </button>
         )}
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('Buscar en el libro')}
+          data-testid="reader-search"
+          onClick={() => setPanel(panel === 'buscar' ? null : 'buscar')}
+        >
+          <Search {...ICON} />
+        </button>
         {format === 'ebook' && (
           <span className="reader-size" role="group" aria-label={t('Tamaño de la letra')}>
             <button
@@ -464,47 +643,174 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
         </button>
       </header>
 
-      <footer className="reader-bottom" data-visible={chrome}>
-        <input
-          type="range"
-          className="reader-slider"
-          min={0}
-          max={1000}
-          value={Math.round((loc?.fraction ?? 0) * 1000)}
-          aria-label={t('Avance del libro')}
-          onChange={(e) => {
-            tracker.current?.touch()
-            pane.current?.goToFraction(Number(e.target.value) / 1000)
-          }}
-          data-testid="reader-slider"
-        />
-        <div className="reader-status">
-          <span data-testid="reader-page">{pageText}</span>
-          <span className="num" data-testid="reader-percent">
-            {loc ? percentLabel(loc.fraction) : ''}
-          </span>
+      {!chrome && infoText && (
+        <div className="reader-info num" data-testid="reader-info" aria-hidden="true">
+          {infoText}
         </div>
-        {remaining && (
-          <div className="reader-status faint" data-testid="reader-left">
-            {remaining.chapter !== null && (
-              <span>
-                {t('Capítulo: quedan {time}', { time: durationLabel(remaining.chapter) })}
+      )}
+
+      {back && !panel && (
+        <div className="reader-back" data-testid="reader-back">
+          <button type="button" className="btn" onClick={goBack}>
+            <Undo2 size={16} strokeWidth={1.75} aria-hidden="true" />
+            {back.pages
+              ? t('Volver a la página {page}', { page: back.page })
+              : t('Volver a donde estabas')}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('Quedarme aquí')}
+            onClick={() => setJumps([])}
+          >
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {note && (
+        <section
+          className="reader-note"
+          role="dialog"
+          aria-label={t('Nota')}
+          data-testid="reader-note"
+        >
+          <div className="reader-note-text">
+            {note.text.split('\n\n').map((x, i) => (
+              <p key={i}>{x}</p>
+            ))}
+          </div>
+          <div className="form-actions">
+            <button type="button" className="btn" onClick={() => setNote(null)}>
+              {t('Cerrar')}
+            </button>
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => {
+                jump()
+                pane.current?.goTo(note.href)
+                setNote(null)
+              }}
+            >
+              {t('Ir a la nota')}
+            </button>
+          </div>
+        </section>
+      )}
+
+      <footer className="reader-bottom" data-visible={chrome || speaking !== null}>
+        {!isMobile() && (
+          <button type="button" className="btn" onClick={() => turn(-1)} data-testid="reader-prev">
+            {t('Anterior')}
+          </button>
+        )}
+        <div className="reader-progress">
+          <div className="reader-line">
+            <input
+              type="range"
+              className="reader-slider"
+              min={0}
+              max={1000}
+              value={Math.round((loc?.fraction ?? 0) * 1000)}
+              aria-label={t('Avance del libro')}
+              onPointerDown={jump}
+              onChange={(e) => {
+                tracker.current?.touch()
+                pane.current?.goToFraction(Number(e.target.value) / 1000)
+              }}
+              data-testid="reader-slider"
+            />
+            {speaking === null && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('Leer en voz alta')}
+                title={t('Leer en voz alta')}
+                onClick={() => speakFrom('start')}
+                data-testid="reader-speak"
+              >
+                <Headphones {...ICON} />
+              </button>
+            )}
+          </div>
+          <div className="reader-status">
+            <span data-testid="reader-page">{pageText}</span>
+            {remaining && (
+              <span className="faint reader-left" data-testid="reader-left">
+                {remaining.chapter !== null && (
+                  <span>
+                    {t('Capítulo: quedan {time}', { time: durationLabel(remaining.chapter) })}
+                  </span>
+                )}
+                {remaining.book !== null && (
+                  <span>{t('Libro: quedan {time}', { time: durationLabel(remaining.book) })}</span>
+                )}
               </span>
             )}
-            {remaining.book !== null && (
-              <span>{t('Libro: quedan {time}', { time: durationLabel(remaining.book) })}</span>
-            )}
+            <span className="num" data-testid="reader-percent">
+              {loc ? percentLabel(loc.fraction) : ''}
+            </span>
           </div>
-        )}
+          {speaking !== null && (
+            <div
+              className="reader-voice"
+              role="group"
+              aria-label={t('Voz')}
+              data-testid="reader-voice"
+            >
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('Párrafo anterior')}
+                onClick={() => speakFrom('prev')}
+              >
+                <ChevronLeft {...ICON} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={speaking === 'on' ? t('Pausar') : t('Seguir')}
+                onClick={() => (speaking === 'on' ? pauseSpeaking() : speakFrom('start'))}
+              >
+                {speaking === 'on' ? <Pause {...ICON} /> : <Play {...ICON} />}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('Párrafo siguiente')}
+                onClick={() => speakFrom('next')}
+              >
+                <ChevronRight {...ICON} />
+              </button>
+              <select
+                className="input"
+                value={prefs.voiceRate}
+                aria-label={t('Velocidad')}
+                onChange={(e) => setPrefs({ voiceRate: Number(e.target.value) })}
+              >
+                {[...new Set([...RATES, prefs.voiceRate])].map((r) => (
+                  <option key={r} value={r}>
+                    {formatNumber(r, 2)}×
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('Dejar de leer en voz alta')}
+                onClick={stopSpeaking}
+                data-testid="reader-voice-stop"
+              >
+                <X {...ICON} />
+              </button>
+            </div>
+          )}
+        </div>
         {!isMobile() && (
-          <div className="reader-nav">
-            <button type="button" className="btn" onClick={prev} data-testid="reader-prev">
-              {t('Anterior')}
-            </button>
-            <button type="button" className="btn" onClick={next} data-testid="reader-next">
-              {t('Siguiente')}
-            </button>
-          </div>
+          <button type="button" className="btn" onClick={() => turn(1)} data-testid="reader-next">
+            {t('Siguiente')}
+          </button>
         )}
       </footer>
 
@@ -522,15 +828,20 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
 
       {panel && (
         <>
-          <div className="reader-scrim" onClick={() => setPanel(null)} aria-hidden="true" />
+          <div
+            className="reader-scrim"
+            data-clear={panel === 'buscar' && wide}
+            onClick={() => setPanel(null)}
+            aria-hidden="true"
+          />
           <section
             className="reader-sheet"
             role="dialog"
-            aria-label={panel === 'toc' ? t('Índice') : t('Apariencia')}
-            data-testid={panel === 'toc' ? 'reader-toc-panel' : 'reader-settings-panel'}
+            aria-label={panelTitle}
+            data-testid={`reader-${panel === 'toc' ? 'toc' : panel === 'buscar' ? 'search' : 'settings'}-panel`}
           >
             <div className="reader-sheet-head">
-              <h2>{panel === 'toc' ? t('Índice') : t('Apariencia')}</h2>
+              <h2>{panelTitle}</h2>
               <button
                 type="button"
                 className="icon-btn"
@@ -545,9 +856,17 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
                 items={toc}
                 current={loc?.chapter ?? null}
                 onGo={(href) => {
+                  jump()
                   pane.current?.goTo(href)
                   setPanel(null)
                 }}
+              />
+            ) : panel === 'buscar' ? (
+              <SearchPanel
+                state={search}
+                pdf={format === 'pdf'}
+                onSearch={runSearch}
+                onGo={goToMatch}
               />
             ) : (
               <div className="reader-settings">
@@ -566,8 +885,32 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
                         {t(FORMAT_LABELS[f])}
                       </button>
                     ))}
+                    {mine && (
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={isMine}
+                        data-testid="reader-format-mio"
+                        onClick={() => setPrefs(mine)}
+                      >
+                        {t('El mío')}
+                      </button>
+                    )}
                   </div>
                 </div>
+                {!isMine && (
+                  <button
+                    type="button"
+                    className="btn-link reader-save-look"
+                    onClick={() => {
+                      setPrefs({ mine: lookOf(prefs) })
+                      toast.show(t('Guardado como «El mío».'))
+                    }}
+                    data-testid="reader-save-look"
+                  >
+                    {mine ? t('Guardar esto como «El mío»') : t('Guardar esto como formato propio')}
+                  </button>
+                )}
                 <div className="reader-themes" role="radiogroup" aria-label={t('Tema')}>
                   {READER_THEMES.map((th) => (
                     <button
@@ -584,6 +927,34 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
                     </button>
                   ))}
                 </div>
+                {prefs.theme === 'propio' && (
+                  <div className="reader-row reader-colors">
+                    <label>
+                      <input
+                        type="color"
+                        value={prefs.ownBg}
+                        onChange={(e) => {
+                          const ownBg = e.target.value
+                          // Si el texto dejaría de leerse, pasa a claro u oscuro.
+                          const bad = Math.abs(luminance(ownBg) - luminance(prefs.ownFg)) < 0.45
+                          const ownFg = luminance(ownBg) < 0.5 ? '#d8d2c8' : '#2b2622'
+                          setPrefs(bad ? { ownBg, ownFg } : { ownBg })
+                        }}
+                        data-testid="reader-own-bg"
+                      />
+                      {t('Fondo')}
+                    </label>
+                    <label>
+                      <input
+                        type="color"
+                        value={prefs.ownFg}
+                        onChange={(e) => setPrefs({ ownFg: e.target.value })}
+                        data-testid="reader-own-fg"
+                      />
+                      {t('Texto')}
+                    </label>
+                  </div>
+                )}
                 {format === 'ebook' && (
                   <>
                     <div className="reader-fonts" role="radiogroup" aria-label={t('Tipo de letra')}>
@@ -655,6 +1026,13 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
                       onUp={() => lineStep(0.1)}
                       testId="reader-line-height"
                     />
+                    <Stepper
+                      label={t('Ancho de la página')}
+                      value={String(prefs.width)}
+                      onDown={() => setPrefs({ width: Math.max(20, prefs.width - 2) })}
+                      onUp={() => setPrefs({ width: Math.min(80, prefs.width + 2) })}
+                      testId="reader-width"
+                    />
                     <div className="reader-row">
                       <span>{t('Márgenes')}</span>
                       <select
@@ -670,6 +1048,47 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
                         ))}
                       </select>
                     </div>
+                    <div className="reader-row">
+                      <span>{t('Arriba y abajo')}</span>
+                      <select
+                        className="input"
+                        value={prefs.marginY}
+                        onChange={(e) => setPrefs({ marginY: Number(e.target.value) })}
+                        aria-label={t('Márgenes de arriba y abajo')}
+                      >
+                        {MARGIN_LABELS.map((l, i) => (
+                          <option key={l} value={i}>
+                            {t(l)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="reader-row">
+                      <span>{t('Párrafos')}</span>
+                      <select
+                        className="input"
+                        value={prefs.paragraphs}
+                        onChange={(e) =>
+                          setPrefs({ paragraphs: e.target.value as ReaderPrefs['paragraphs'] })
+                        }
+                        aria-label={t('Párrafos')}
+                        data-testid="reader-paragraphs"
+                      >
+                        {(['libro', 'sangria', 'espacio'] as const).map((v) => (
+                          <option key={v} value={v}>
+                            {t(PARAGRAPH_LABELS[v])}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={prefs.hyphens}
+                        onChange={(e) => setPrefs({ hyphens: e.target.checked })}
+                      />
+                      <span>{t('Partir palabras con guiones')}</span>
+                    </label>
                     <label className="check">
                       <input
                         type="checkbox"
@@ -771,6 +1190,57 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
                     onChange={(e) => setPrefs({ dim: Number(e.target.value) })}
                   />
                 </div>
+                <div className="reader-field">
+                  <label htmlFor="reader-info">{t('Con los controles ocultos, enseñar')}</label>
+                  <select
+                    id="reader-info"
+                    className="input"
+                    value={prefs.info}
+                    onChange={(e) => setPrefs({ info: e.target.value as ReaderPrefs['info'] })}
+                    data-testid="reader-info-select"
+                  >
+                    {(['nada', 'pagina', 'porcentaje', 'capitulo', 'libro'] as const).map((v) => (
+                      <option key={v} value={v}>
+                        {t(INFO_LABELS[v])}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="reader-field">
+                  <label htmlFor="reader-taps">{t('Tocar para pasar página')}</label>
+                  <select
+                    id="reader-taps"
+                    className="input"
+                    value={prefs.taps}
+                    onChange={(e) => setPrefs({ taps: e.target.value as ReaderPrefs['taps'] })}
+                    data-testid="reader-taps"
+                  >
+                    {(['lados', 'avanza', 'reves'] as const).map((v) => (
+                      <option key={v} value={v}>
+                        {t(TAP_LABELS[v])}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {format === 'ebook' && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={prefs.animate}
+                      onChange={(e) => setPrefs({ animate: e.target.checked })}
+                    />
+                    <span>{t('Animar el paso de página')}</span>
+                  </label>
+                )}
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={prefs.resume}
+                    onChange={(e) => setPrefs({ resume: e.target.checked })}
+                    data-testid="reader-resume"
+                  />
+                  <span>{t('Al abrir la app, seguir con el libro que estoy leyendo')}</span>
+                </label>
                 {isMobile() && (
                   <label className="check">
                     <input

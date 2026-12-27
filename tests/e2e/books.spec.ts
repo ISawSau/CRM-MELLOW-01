@@ -38,6 +38,13 @@ async function chapterFrame(): Promise<Frame> {
   return found!
 }
 
+/** Título del capítulo a la vista (al saltar, su marco se cambia por otro). */
+const heading = async () =>
+  (await chapterFrame())
+    .locator('h1')
+    .textContent({ timeout: 1000 })
+    .catch(() => null)
+
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
@@ -175,6 +182,163 @@ test('el lector de ebooks va aislado y se lee con las flechas', async () => {
   await expect(page.getByTestId('continue-reading')).toContainText('Libro de prueba')
 })
 
+test('lector a fondo: nota al pie, saltar y volver, buscar y la página sin tapar (D-137)', async () => {
+  await page.getByTestId('continue-button').click()
+  await expect(page.getByTestId('reader')).toBeVisible()
+  let chapter = await chapterFrame()
+  await expect(chapter.locator('h1')).toHaveText('Capítulo 1', { timeout: 20_000 })
+  // Las barras tienen su sitio: no tapan el libro.
+  const boxes = await Promise.all(
+    ['.reader-top', '.reader-body', '.reader-bottom'].map((x) => page.locator(x).boundingBox()),
+  )
+  expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height - 1)
+  expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height - 1)
+
+  // Buscar: sin tildes, a través de las etiquetas del libro, en todos los capítulos.
+  await page.keyboard.press('Control+f')
+  await page.getByTestId('reader-search-input').fill('palabra escondida')
+  await expect(page.getByTestId('reader-search-hit')).toHaveCount(2)
+  await expect(page.getByTestId('reader-search-status')).toHaveText('2 resultados')
+  await expect(page.getByTestId('reader-search-hit').nth(1)).toContainText('Capítulo 2')
+  await shot('54-lector-buscar')
+  const was = await page.getByTestId('reader-page').textContent()
+  await page.getByTestId('reader-search-hit').nth(1).click()
+  await expect.poll(heading).toBe('Capítulo 2')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(500)
+  await shot('55-lector-resultado')
+  // Y de vuelta a donde estaba.
+  await page.getByTestId('reader-back').getByRole('button').first().click()
+  await expect(page.getByTestId('reader-page')).toHaveText(was ?? '')
+  await expect(page.getByTestId('reader-back')).toHaveCount(0)
+
+  // La nota se ve sin perder la página; un enlace normal sí salta, y se puede volver.
+  chapter = await chapterFrame()
+  await page.getByTestId('reader-slider').fill('0')
+  await chapter.locator('sup').click()
+  await expect(page.getByTestId('reader-note')).toContainText('Texto de la nota uno.')
+  await shot('56-lector-nota')
+  await expect(chapter.locator('h1')).toHaveText('Capítulo 1')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('reader-note')).toHaveCount(0)
+  await chapter.getByText('enlace al otro capítulo').click()
+  await expect.poll(heading).toBe('Capítulo 2')
+  await page.getByTestId('reader-back').getByRole('button').first().click()
+  await expect.poll(heading).toBe('Capítulo 1')
+})
+
+test('cerrar y reabrir enseguida no retrocede', async () => {
+  await page.getByTestId('reader-slider').fill('0')
+  await expect(page.getByTestId('reader-page')).toHaveText(/^Página 1 de/)
+  await page.waitForTimeout(700)
+  await page.getByTestId('reader-next').click()
+  await expect(page.getByTestId('reader-page')).toHaveText(/^Página 2 de/)
+  // Sin dar tiempo a que se guarde ni a que la biblioteca se entere.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('[data-testid="reader-close"]')!.click()
+    setTimeout(
+      () => document.querySelector<HTMLElement>('[data-testid="continue-button"]')!.click(),
+      0,
+    )
+  })
+  await chapterFrame()
+  await expect(page.getByTestId('reader-page')).toHaveText(/^Página 2 de/, { timeout: 20_000 })
+})
+
+test('más personalización y «El mío»', async () => {
+  await page.getByTestId('reader-settings').click()
+  const width = () =>
+    readerFrame()!.evaluate(() =>
+      (
+        document.querySelector('foliate-view') as unknown as { renderer: HTMLElement }
+      ).renderer.getAttribute('max-inline-size'),
+    )
+  const before = parseInt((await width())!)
+  await page.getByRole('button', { name: 'Más', exact: true }).last().click()
+  await expect.poll(async () => parseInt((await width())!)).toBeGreaterThan(before)
+  await page.getByTestId('reader-theme-propio').click()
+  await page.getByTestId('reader-own-bg').fill('#102030')
+  await page.getByTestId('reader-paragraphs').selectOption('sangria')
+  await expect
+    .poll(async () =>
+      (await chapterFrame())
+        .locator('p')
+        .nth(3)
+        .evaluate((p) => parseFloat(getComputedStyle(p).textIndent)),
+    )
+    .toBeGreaterThan(10)
+  await page.getByTestId('reader-save-look').click()
+  await page.getByTestId('reader-format-clasico').click()
+  await expect(page.getByTestId('reader-theme-papel')).toHaveAttribute('aria-checked', 'true')
+  await page.getByTestId('reader-format-mio').click()
+  await expect(page.getByTestId('reader-theme-propio')).toHaveAttribute('aria-checked', 'true')
+  await shot('57-lector-ajustes')
+  await page.getByTestId('reader-format-clasico').click()
+  await page.keyboard.press('Escape')
+  // Con los controles ocultos queda la página, discreta.
+  await (await chapterFrame()).locator('body').click({ position: { x: 5, y: 5 }, force: true })
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('reader')).toHaveCount(0)
+})
+
+test('voz: sin voces instaladas lo dice, no se queda a medias', async () => {
+  await page.getByTestId('continue-button').click()
+  await chapterFrame()
+  await expect(page.getByTestId('reader-page')).not.toHaveText('')
+  await page.getByTestId('reader-speak').click()
+  await expect(page.getByTestId('toast')).toContainText('no tiene voces instaladas', {
+    timeout: 15_000,
+  })
+  await expect(page.getByTestId('reader-voice')).toHaveCount(0)
+  await page.getByTestId('reader-close').click()
+})
+
+test('voz: lee párrafo a párrafo, los marca y se para', async () => {
+  // Una voz de mentira: apunta lo que dice y acaba cada frase enseguida.
+  await page.evaluate(() => {
+    const w = window as unknown as { __said: string[]; __hold: boolean }
+    w.__said = []
+    const synth = {
+      getVoices: () => [{ name: 'Prueba', lang: 'es-ES', localService: true }],
+      addEventListener() {},
+      removeEventListener() {},
+      cancel() {},
+      speak(u: { text: string; onend: () => void }) {
+        w.__said.push(u.text)
+        if (w.__said.length < 5) setTimeout(() => u.onend(), 20)
+      },
+    }
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
+    ;(window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = class {
+      constructor(public text: string) {}
+    }
+  })
+  await page.getByTestId('continue-button').click()
+  await chapterFrame()
+  await expect(page.getByTestId('reader-page')).not.toHaveText('')
+  await page.getByTestId('reader-slider').fill('0')
+  await expect.poll(heading).toBe('Capítulo 1')
+  await page.getByTestId('reader-speak').click()
+  const said = () => page.evaluate(() => (window as unknown as { __said: string[] }).__said)
+  await expect.poll(async () => (await said()).length).toBe(5)
+  expect((await said()).slice(0, 3)).toEqual([
+    'Capítulo 1',
+    'Web de la autora',
+    'Una frase con nota1 y un enlace al otro capítulo.',
+  ])
+  const painted = async () =>
+    (await chapterFrame())
+      .locator('p')
+      .evaluateAll((ps) => ps.filter((p) => (p as HTMLElement).style.backgroundColor).length)
+  expect(await painted()).toBe(1)
+  await shot('58-lector-voz')
+  await page.getByTestId('reader-voice-stop').click()
+  await expect(page.getByTestId('reader-voice')).toHaveCount(0)
+  await expect.poll(painted).toBe(0)
+  await page.getByTestId('reader-close').click()
+})
+
 test('el PDF se lee con pdf.js en la propia app', async () => {
   await page.getByTestId('library-tab-por-leer').click()
   await page
@@ -187,6 +351,14 @@ test('el PDF se lee con pdf.js en la propia app', async () => {
   await page.keyboard.press('ArrowRight')
   await expect(page.getByTestId('reader-page')).toHaveText('Página 2 de 3')
   await shot('52-lector-pdf')
+  await page.getByTestId('reader-search').click()
+  await page.getByTestId('reader-search-input').fill('linea 7 de la pagina 3')
+  await expect(page.getByTestId('reader-search-hit')).toHaveCount(1)
+  await page.getByTestId('reader-search-hit').click()
+  await expect(page.getByTestId('reader-page')).toHaveText('Página 3 de 3')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(500)
+  await shot('52c-pdf-resultado')
   await page.getByTestId('reader-close').click()
 })
 
@@ -220,5 +392,13 @@ test('la tarjeta de Inicio lleva al libro que estás leyendo, sin errores', asyn
   await expect(card).toBeVisible()
   await expect(card).toContainText(/Libro de prueba|Manual en PDF/)
   await shot('53-inicio-lectura')
+  // Al abrir la app otra vez, directo al libro (D-137). Al cerrarlo, Inicio.
+  await page.getByTestId('sidebar-lock').click()
+  await page.getByTestId('unlock-password').fill('contraseña de prueba')
+  await page.getByTestId('unlock-submit').click()
+  await expect(page.getByTestId('reader')).toBeVisible({ timeout: 30_000 })
+  await page.getByTestId('reader-close').click()
+  await expect(card).toBeVisible()
+  await expect(page.getByTestId('reader')).toHaveCount(0)
   expect(errors).toEqual([])
 })

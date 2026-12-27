@@ -73,6 +73,8 @@ export async function inspectEbook(
         if (m.type === 'inspected') {
           resolve({
             title: m.title,
+            series: m.series,
+            seriesNumber: m.seriesNumber,
             author: m.author,
             language: m.language,
             cover: m.cover,

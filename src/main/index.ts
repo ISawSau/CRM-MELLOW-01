@@ -40,6 +40,9 @@ if (process.platform === 'linux')
   process.env['LANGUAGE'] = getLocale() === 'en' ? 'en_GB:en' : 'es_ES:es'
 app.commandLine.appendSwitch('lang', intlLocale())
 
+// Linux: las voces del sistema (speech-dispatcher), para leer en voz alta (D-137).
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher')
+
 // Fuerza el sandbox de Chromium en todos los renderers.
 app.enableSandbox()
 registerPrivilegedScheme()
@@ -67,6 +70,7 @@ if (process.argv.includes('--autoprueba')) {
     emit: (event, payload) => mainWindow?.webContents.send(event, payload),
     testUrls: {
       google: testUrl('CRM_TEST_GOOGLE_URL'),
+      ecb: testUrl('CRM_TEST_ECB_URL'),
     },
     // La app instalada consulta GitHub; sin empaquetar, solo un servidor falso de los tests.
     ...(app.isPackaged ? {} : { releasesUrl: testUrl('CRM_TEST_RELEASES_URL') ?? null }),

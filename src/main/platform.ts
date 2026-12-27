@@ -62,6 +62,16 @@ export interface Platform {
    */
   readingMode?(o: { on: boolean; volumeKeys: boolean }): void
   /**
+   * Lee una frase con la voz del sistema (D-137) y acaba cuando se ha dicho. Solo Android:
+   * su WebView no tiene voz; en el escritorio la pone la propia interfaz.
+   */
+  speak?(o: {
+    text: string
+    lang: string | null
+    rate: number
+  }): Promise<'done' | 'stopped' | 'none'>
+  stopSpeaking?(): void
+  /**
    * ¿La red es de pago por uso (datos móviles, D-131)? Entonces la sincronización solo trae
    * cambios. Sin esto (escritorio), nunca.
    */

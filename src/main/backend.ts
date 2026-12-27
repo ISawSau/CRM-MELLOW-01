@@ -10,6 +10,7 @@ import type { Platform } from './platform'
 import { SyncService } from './sync/sync-service'
 import { isVaultFolder } from './vault/vault-file'
 import { VaultService } from './vault/vault-service'
+import { FinanceService } from './finance/finance-service'
 import { BooksService } from './books/books-service'
 
 export interface BackendOptions {
@@ -18,9 +19,10 @@ export interface BackendOptions {
   hostname: string
   /** Envía un evento a la interfaz. */
   emit: <E extends IpcEvent>(event: E, payload: IpcEvents[E]) => void
-  /** Servidor falso de Google: solo en desarrollo y tests. */
+  /** Servidores falsos de Google y del BCE: solo en desarrollo y tests. */
   testUrls?: {
     google?: string | undefined
+    ecb?: string | undefined
   }
   /**
    * API de la última versión de GitHub (D-114). Sin indicar, la oficial; null la
@@ -79,7 +81,7 @@ export function createBackend(o: BackendOptions): Backend {
         // Un poco después de abrir, cuando la interfaz ya está a la vista.
         setTimeout(() => {
           try {
-            notifier.checkTasks()
+            notifier.check()
           } catch {
             // Un aviso nunca debe romper la app.
           }
@@ -92,6 +94,10 @@ export function createBackend(o: BackendOptions): Backend {
     data: { onChange: (change) => emit('data:changed', change) },
   })
   const books = new BooksService(vault, { onChange: () => emit('books:changed', null) })
+  const finance = new FinanceService(vault, {
+    onChange: () => emit('finance:changed', null),
+    ecbUrl: urls.ecb ?? (platform.isPackaged() ? undefined : null),
+  })
   const sync = new SyncService(vault, {
     hostname: o.hostname,
     ...(o.maxAutoDownloadBytes ? { maxAutoDownloadBytes: o.maxAutoDownloadBytes } : {}),
@@ -101,6 +107,7 @@ export function createBackend(o: BackendOptions): Backend {
     onApplied: () => {
       emit('data:changed', { entity: null, undo: vault.data.undoState() })
       emit('books:changed', null)
+      emit('finance:changed', null)
     },
     // Los libros se bajan siempre, aunque pasen del límite: son para leerlos en el móvil.
     alwaysDownload: () => books.bookFileIds(),
@@ -120,7 +127,7 @@ export function createBackend(o: BackendOptions): Backend {
     },
     onChange: (status) => emit('sync:changed', status),
   })
-  const notifier: Notifier = new Notifier(vault, platform)
+  const notifier: Notifier = new Notifier(vault, platform, () => finance.pending())
   const updates: UpdateService = new UpdateService(vault, {
     current: () => platform.version(),
     onChange: () => emit('updates:changed', null),
@@ -158,6 +165,7 @@ export function createBackend(o: BackendOptions): Backend {
     sync,
     updates,
     books,
+    finance,
     readerUrl: o.readerUrl,
     lockWithSync,
     platform,

@@ -24,5 +24,7 @@ export function createBooksHandlers(
     'books:prefs': ({ device }) => books.prefs(device),
     'books:setPrefs': ({ device, prefs }) => books.setPrefs(device, prefs),
     'books:readingMode': ({ on, volumeKeys }) => platform.readingMode?.({ on, volumeKeys }),
+    'books:speak': (o) => platform.speak?.(o) ?? Promise.resolve('none' as const),
+    'books:stopSpeaking': () => platform.stopSpeaking?.(),
   }
 }

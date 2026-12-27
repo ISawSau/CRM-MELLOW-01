@@ -14,6 +14,7 @@ export interface FontFaceData {
 
 export const BUNDLED_FAMILY: Record<BundledFont, string> = {
   clasica: 'CRM Tinos',
+  garamond: 'CRM EB Garamond',
   literata: 'CRM Literata',
   atkinson: 'CRM Atkinson Hyperlegible',
   dislexia: 'CRM OpenDyslexic',
@@ -27,11 +28,13 @@ export function loadFontFaces(font: BundledFont): Promise<FontFaceData[]> {
     p = (
       font === 'clasica'
         ? import('./fonts/clasica')
-        : font === 'literata'
-          ? import('./fonts/literata')
-          : font === 'atkinson'
-            ? import('./fonts/atkinson')
-            : import('./fonts/dislexia')
+        : font === 'garamond'
+          ? import('./fonts/garamond')
+          : font === 'literata'
+            ? import('./fonts/literata')
+            : font === 'atkinson'
+              ? import('./fonts/atkinson')
+              : import('./fonts/dislexia')
     ).then((m) => m.default)
     cache.set(font, p)
   }

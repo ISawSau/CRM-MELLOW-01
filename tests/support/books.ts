@@ -97,12 +97,16 @@ function chapter(i: number): string {
       `<p onclick="parent.parent.__pwned = 'click'">Párrafo ${k + 1} del capítulo ${i}. ${LOREM}</p>`,
   ).join('')
   return `<?xml version="1.0" encoding="utf-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Capítulo ${i}</title>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Capítulo ${i}</title>
 <style>h1 { color: blue; font-size: 22px } p { font-size: 11px }</style>
 <script>try { parent.parent.postMessage({ type: 'pwned' }, '*') } catch (e) {}</script>
 </head><body><h1>Capítulo ${i}</h1>
 <p><a href="https://example.com/autora">Web de la autora</a></p>
+<p>Una frase con nota<a epub:type="noteref" href="c2.xhtml#nota${i}"><sup>${i}</sup></a> y un <a href="c${i === 1 ? 2 : 1}.xhtml">enlace al otro capítulo</a>.</p>
 ${ps}
+<p>La <b>PALABRA</b>
+   escóndida del capítulo ${i}.</p>
+${i === 2 ? '<aside epub:type="footnote" id="nota1"><p>Texto de la nota uno.</p></aside><aside epub:type="footnote" id="nota2"><p>Texto de la nota dos.</p></aside>' : ''}
 <img src="x" onerror="parent.parent.postMessage({ type: 'pwned' }, '*')"/>
 </body></html>`
 }
@@ -116,7 +120,7 @@ export function makeEpub(title = 'Libro de prueba', author = 'Autora Inventada')
     ],
     [
       'OEBPS/content.opf',
-      `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:5d8f0f0e-crm</dc:identifier><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:language>es</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>`,
+      `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:5d8f0f0e-crm</dc:identifier><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:language>es</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta><meta name="calibre:series" content="Saga inventada"/><meta name="calibre:series_index" content="2"/></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>`,
     ],
     [
       'OEBPS/nav.xhtml',
