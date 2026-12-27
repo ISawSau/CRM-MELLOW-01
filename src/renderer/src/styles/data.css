@@ -976,6 +976,16 @@
   text-transform: uppercase;
 }
 
+.panel-title .input-wrap {
+  display: block;
+  /* Un título largo pasa a la línea siguiente en lugar de cortarse (D-135). */
+  resize: none;
+  overflow: hidden;
+  padding-block: 6px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
 .panel-title .input:hover,
 .panel-title .input:focus-visible {
   border-color: var(--line);
@@ -1841,6 +1851,8 @@ img.ProseMirror-separator {
   inset: 4vh 4vw;
   display: grid;
   grid-template-rows: auto 1fr;
+  /* Una columna del ancho del visor: un nombre largo no lo ensancha (D-135). */
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--line-strong);
   background: var(--bg-raised);
   box-shadow: 0 8px 24px var(--shadow);
@@ -1867,7 +1879,9 @@ img.ProseMirror-separator {
 
 .preview-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
+  text-align: center;
   min-height: 0;
   padding: var(--space-3);
   overflow: auto;

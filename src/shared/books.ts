@@ -117,13 +117,22 @@ export type ReadingGoal = z.infer<typeof readingGoalSchema>
 export const READER_THEMES = ['app', 'papel', 'sepia', 'noche', 'negro'] as const
 export type ReaderTheme = (typeof READER_THEMES)[number]
 /**
- * Tipos de letra (D-124): el del libro, los del sistema y tres que van dentro de la app
- * (licencia OFL) para leer mejor: Literata (hecha para leer en pantalla), Atkinson
- * Hyperlegible (letras que no se confunden) y OpenDyslexic (para dislexia o letra cansada).
+ * Tipos de letra (D-124): el del libro, los del sistema y cuatro que van dentro de la app
+ * (licencia OFL) para leer mejor: Tinos (la clásica, del estilo de Times, D-135), Literata
+ * (hecha para leer en pantalla), Atkinson Hyperlegible (letras que no se confunden) y
+ * OpenDyslexic (para dislexia o letra cansada).
  */
-export const READER_FONTS = ['libro', 'literata', 'serif', 'atkinson', 'sans', 'dislexia'] as const
+export const READER_FONTS = [
+  'clasica',
+  'libro',
+  'literata',
+  'serif',
+  'atkinson',
+  'sans',
+  'dislexia',
+] as const
 export type ReaderFont = (typeof READER_FONTS)[number]
-export const BUNDLED_FONTS = ['literata', 'atkinson', 'dislexia'] as const
+export const BUNDLED_FONTS = ['clasica', 'literata', 'atkinson', 'dislexia'] as const
 export type BundledFont = (typeof BUNDLED_FONTS)[number]
 export function isBundledFont(f: string): f is BundledFont {
   return (BUNDLED_FONTS as readonly string[]).includes(f)
@@ -132,23 +141,32 @@ export function isBundledFont(f: string): f is BundledFont {
 export const FONT_SIZE_MIN = 60
 export const FONT_SIZE_MAX = 400
 
+/**
+ * Versión de las preferencias guardadas. Las de antes de la 2 tenían el formato anterior por
+ * defecto (colores de la app, la letra del libro y dos páginas si caben); al leerlas pasan
+ * al clásico (D-135), que sigue a un toque en «Formato» → «El de antes».
+ */
+export const READER_PREFS_VERSION = 2
+
 export const readerPrefsSchema = z.object({
-  theme: z.enum(READER_THEMES).default('app'),
-  font: z.enum(READER_FONTS).default('libro'),
+  v: z.number().int().default(READER_PREFS_VERSION),
+  /** Por defecto, el formato clásico (D-135): papel blanco, letra de libro impreso, una página. */
+  theme: z.enum(READER_THEMES).default('papel'),
+  font: z.enum(READER_FONTS).default('clasica'),
   /** Tamaño del texto en %. */
   fontSize: z.number().int().min(FONT_SIZE_MIN).max(FONT_SIZE_MAX).default(100),
   /** Grosor: 0 normal, 1 más gruesa (trazo), 2 negrita. */
   weight: z.number().int().min(0).max(2).default(0),
   /** Espacio entre letras y palabras: 0 normal … 3 mucho más. */
   spacing: z.number().int().min(0).max(3).default(0),
-  lineHeight: z.number().min(1).max(2.4).default(1.5),
+  lineHeight: z.number().min(1).max(2.4).default(1.4),
   /** Márgenes laterales: 0 estrechos … 3 anchos. */
   margin: z.number().int().min(0).max(3).default(1),
   justify: z.boolean().default(true),
   /** Página a página o desplazamiento continuo. */
   flow: z.enum(['paginado', 'continuo']).default('paginado'),
-  /** Dos páginas a la vez si caben (ordenador y tableta en horizontal). */
-  spread: z.boolean().default(true),
+  /** Dos páginas a la vez si caben (ordenador y tableta en horizontal); por defecto, una. */
+  spread: z.boolean().default(false),
   /** Atenuar la pantalla (0 nada … 70 %). */
   dim: z.number().int().min(0).max(70).default(0),
   /** Android: pasar página con los botones de volumen. */
@@ -162,6 +180,33 @@ export const readerPrefsSchema = z.object({
 })
 export type ReaderPrefs = z.infer<typeof readerPrefsSchema>
 export const DEFAULT_READER_PREFS: ReaderPrefs = readerPrefsSchema.parse({})
+
+/**
+ * Formatos de un toque (D-135): el clásico (como un libro impreso, por defecto) y el de antes
+ * de la 0.20.5 (los colores de la app, la letra del libro y dos páginas si caben).
+ */
+export const READER_FORMATS = {
+  clasico: { theme: 'papel', font: 'clasica', lineHeight: 1.4, justify: true, spread: false },
+  anterior: { theme: 'app', font: 'libro', lineHeight: 1.5, justify: true, spread: true },
+} as const satisfies Record<string, Partial<ReaderPrefs>>
+export type ReaderFormat = keyof typeof READER_FORMATS
+
+/** El formato de un toque que coincide con estas preferencias (null: uno a medida). */
+export function readerFormatOf(p: ReaderPrefs): ReaderFormat | null {
+  for (const [k, f] of Object.entries(READER_FORMATS) as [ReaderFormat, Partial<ReaderPrefs>][])
+    if (Object.entries(f).every(([key, v]) => p[key as keyof ReaderPrefs] === v)) return k
+  return null
+}
+
+/** Las preferencias guardadas, al día: las de antes de la versión 2 pasan al formato clásico. */
+export function readerPrefsFromStored(raw: unknown): ReaderPrefs {
+  const old =
+    raw !== null && typeof raw === 'object' && !('v' in raw) && Object.keys(raw).length > 0
+  const r = readerPrefsSchema.safeParse(
+    old ? { ...raw, ...READER_FORMATS.clasico, v: READER_PREFS_VERSION } : (raw ?? {}),
+  )
+  return r.success ? r.data : DEFAULT_READER_PREFS
+}
 
 /** Colores de cada tema del lector (el tema «app» usa los de la interfaz). */
 export const READER_THEME_COLORS: Record<

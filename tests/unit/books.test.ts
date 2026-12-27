@@ -1,7 +1,14 @@
 import { cpSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { BOOK_ENTITY, DEFAULT_READER_PREFS, isBookName } from '@shared/books'
+import {
+  BOOK_ENTITY,
+  DEFAULT_READER_PREFS,
+  READER_FORMATS,
+  isBookName,
+  readerFormatOf,
+  readerPrefsFromStored,
+} from '@shared/books'
 import { BooksService } from '../../src/main/books/books-service'
 import { SyncService } from '../../src/main/sync/sync-service'
 import { VaultService } from '../../src/main/vault/vault-service'
@@ -186,6 +193,33 @@ describe('biblioteca (D-123)', () => {
     expect(books.prefs('movil')).toMatchObject({ fontSize: 130, theme: 'sepia' })
     expect(books.prefs('escritorio')).toEqual(DEFAULT_READER_PREFS)
     expect(() => books.setPrefs('movil', { ...DEFAULT_READER_PREFS, fontSize: 999 })).toThrow()
+  })
+
+  it('por defecto, el formato clásico: papel, letra clásica y una página (D-135)', () => {
+    expect(DEFAULT_READER_PREFS).toMatchObject({
+      theme: 'papel',
+      font: 'clasica',
+      spread: false,
+      justify: true,
+    })
+    expect(readerFormatOf(DEFAULT_READER_PREFS)).toBe('clasico')
+    // El de antes sigue a un toque.
+    const before = { ...DEFAULT_READER_PREFS, ...READER_FORMATS.anterior }
+    expect(before).toMatchObject({ theme: 'app', font: 'libro', spread: true })
+    expect(readerFormatOf(before)).toBe('anterior')
+    expect(readerFormatOf({ ...before, theme: 'sepia' })).toBeNull()
+  })
+
+  it('las preferencias de antes pasan al formato clásico y conservan lo demás (D-135)', () => {
+    // Guardadas por la 0.20.4: sin versión, con el formato de entonces.
+    const old = { theme: 'app', font: 'libro', spread: true, lineHeight: 1.5, fontSize: 140 }
+    const p = readerPrefsFromStored(old)
+    expect(p).toMatchObject({ theme: 'papel', font: 'clasica', spread: false, fontSize: 140 })
+    // Las ya al día no se tocan: quien elige «El de antes» se queda con él.
+    const kept = { ...DEFAULT_READER_PREFS, ...READER_FORMATS.anterior }
+    expect(readerPrefsFromStored(kept)).toEqual(kept)
+    expect(readerPrefsFromStored(null)).toEqual(DEFAULT_READER_PREFS)
+    expect(readerPrefsFromStored({ fontSize: 'roto' })).toEqual(DEFAULT_READER_PREFS)
   })
 
   it('el móvil baja los libros aunque pasen del límite de descarga automática', async () => {

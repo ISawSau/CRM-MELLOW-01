@@ -1323,3 +1323,20 @@ El usuario abrió en el móvil el menú ⋯ de un libro, tocó su archivo y no p
   - el recorrido de 360 px;
   - en escritorio, que el PDF de un libro se ve en el visor de archivos.
   - En la prueba de libros del móvil, los manejadores del EPUB hostil que la CSP del lector bloquea ya no cuentan como error de consola: los Chromium nuevos lo avisan desde el marco del lector, y que no queden en la página ya se comprueba aparte.
+
+### D-135 · Formato clásico por defecto en el lector y el visor de archivos sin nada cortado (v0.20.5)
+
+El usuario enseñó una página de un libro con el aspecto de uno impreso (letra tipo Times, negro sobre blanco, justificado, una sola página) y pidió que fuera el formato por defecto del lector, sin dos páginas una al lado de otra, y que el de entonces quedara en los ajustes. Además, en el móvil, al abrir el archivo de un libro desde ⋯, el texto salía cortado y no aparecía «Guardar una copia».
+
+- **Formato clásico por defecto:**
+  - tema «Papel», letra «Clásica», interlineado 1,4, justificado y una sola página (`spread: false`);
+  - la letra es **Tinos** (licencia OFL, de Fontsource, con las mismas medidas que Times). Va dentro de la app como las otras tres (D-124), porque Android no trae ninguna del estilo de Times y una del sistema se vería distinta en cada equipo. Se carga solo al usarla: unos 400 KB (juego latino, normal, cursiva y negrita);
+  - las líneas miden unas 34 veces la letra (`max-inline-size` del paginador, antes 720 px fijos), unas 75-80 letras como en un libro, y crecen al subir el tamaño.
+- **«Formato» en Apariencia:** dos opciones de un toque, «Clásico» y «El de antes» (los colores de la app, la letra del libro, interlineado 1,5 y dos páginas si caben). Cada ajuste se sigue cambiando por separado; si no coincide con ninguno, no se marca ninguno.
+- **Preferencias ya guardadas:** llevan ahora una versión (`v: 2`). Las de antes no la tienen y tenían el formato anterior de serie, así que al leerlas pasan al clásico y conservan lo demás (tamaño, márgenes, atenuar…). No se reescriben al leerlas: se guardan al cambiar cualquier ajuste. Quien elija «El de antes» se queda con él.
+- **Visor de archivos:** su rejilla no tenía columnas, así que la columna crecía hasta el nombre más largo (de una línea) y el visor pasaba del ancho de la pantalla: con un EPUB, sin vista previa, se veía el aviso cortado y «Guardar una copia» y la × quedaban fuera. En la 0.20.4 no se vio porque el recorrido de 360 px solo abría un PDF de nombre más corto. Ahora la columna es `minmax(0, 1fr)`, y en el móvil el nombre se muestra entero en varias líneas.
+- **Título de la ficha:** era un campo de una línea y un título largo se cortaba. Ahora es un área de texto que crece con su contenido (con Intro se confirma, como antes, y no admite saltos de línea).
+- **Tests:**
+  - unidad: los valores por defecto, los dos formatos y el paso de las preferencias antiguas;
+  - escritorio: el EPUB se abre con una sola columna y la letra clásica, y «El de antes» pone dos;
+  - móvil: la ficha de un EPUB de nombre largo muestra el título entero y el visor, el nombre entero y «Guardar una copia» dentro de la pantalla.

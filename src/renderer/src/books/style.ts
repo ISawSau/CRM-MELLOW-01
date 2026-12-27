@@ -14,6 +14,7 @@ const SANS = "system-ui, 'Segoe UI', Roboto, 'Noto Sans', 'Liberation Sans', san
  * del sistema de reserva mientras cargan. Nada se descarga de internet.
  */
 export const FONT_FAMILIES: Record<Exclude<ReaderPrefs['font'], 'libro'>, string> = {
+  clasica: `'${BUNDLED_FAMILY.clasica}', 'Times New Roman', 'Liberation Serif', ${SERIF}`,
   serif: SERIF,
   sans: SANS,
   literata: `'${BUNDLED_FAMILY.literata}', ${SERIF}`,

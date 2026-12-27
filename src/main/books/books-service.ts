@@ -1,6 +1,7 @@
 import {
   BOOK_ENTITY,
   bookProgressSchema,
+  readerPrefsFromStored,
   readerPrefsSchema,
   readingGoalSchema,
   readingSessionSchema,
@@ -249,8 +250,7 @@ export class BooksService {
 
   /** La apariencia se guarda por tipo de equipo: el móvil y el ordenador no se leen igual. */
   prefs(device: 'escritorio' | 'movil'): ReaderPrefs {
-    const r = readerPrefsSchema.safeParse(this.read(PREFS_KEY(device)) ?? {})
-    return r.success ? r.data : readerPrefsSchema.parse({})
+    return readerPrefsFromStored(this.read(PREFS_KEY(device)))
   }
 
   setPrefs(device: 'escritorio' | 'movil', prefs: ReaderPrefs): ReaderPrefs {

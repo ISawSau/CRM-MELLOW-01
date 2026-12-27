@@ -31,6 +31,8 @@ export interface EditorProps {
   /** En la tabla: tras confirmar o cancelar, se sale del modo edición. */
   onDone?: () => void
   id?: string
+  /** Texto en varias líneas si no cabe (el título de la ficha, D-135); Intro sigue confirmando. */
+  wrap?: boolean
 }
 
 function TextLike({
@@ -40,8 +42,23 @@ function TextLike({
   autoFocus,
   onDone,
   id,
+  wrap,
 }: EditorProps & { value: string }) {
   const [draft, setDraft] = useState(value)
+  const area = useRef<HTMLTextAreaElement>(null)
+  // El alto justo para su texto (sin depender de `field-sizing`, que no todo WebView tiene).
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight}px`
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [draft])
   // Si el valor cambia desde fuera (deshacer, otra vista), se recarga el borrador.
   const [prev, setPrev] = useState(value)
   if (prev !== value) {
@@ -58,6 +75,33 @@ function TextLike({
     onDone?.()
   }
   const type = field.type === 'email' ? 'email' : field.type === 'url' ? 'url' : 'text'
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      e.currentTarget.blur()
+    }
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      cancelled.current = true
+      setDraft(value)
+      onDone?.()
+      e.currentTarget.blur()
+    }
+  }
+  if (wrap && type === 'text')
+    return (
+      <textarea
+        ref={area}
+        id={id}
+        className="input input-wrap"
+        rows={1}
+        value={draft}
+        autoFocus={autoFocus}
+        onChange={(e) => setDraft(e.target.value.replace(/\r?\n/g, ' '))}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+      />
+    )
   return (
     <input
       id={id}
@@ -68,16 +112,7 @@ function TextLike({
       placeholder={field.type === 'url' ? 'https://…' : undefined}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur()
-        if (e.key === 'Escape') {
-          e.stopPropagation()
-          cancelled.current = true
-          setDraft(value)
-          onDone?.()
-          e.currentTarget.blur()
-        }
-      }}
+      onKeyDown={onKeyDown}
     />
   )
 }

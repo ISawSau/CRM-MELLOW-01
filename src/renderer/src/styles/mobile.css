@@ -285,6 +285,9 @@
 
   .preview-name {
     flex: 1 1 calc(100% - 56px);
+    /* En el móvil el nombre entero, en las líneas que haga falta (D-135). */
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .preview-close {
