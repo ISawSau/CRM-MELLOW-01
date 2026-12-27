@@ -91,6 +91,8 @@ export interface NativeRequest {
     | 'awake'
     | 'guard'
     | 'network'
+    | 'speak'
+    | 'stopSpeaking'
   [key: string]: unknown
 }
 

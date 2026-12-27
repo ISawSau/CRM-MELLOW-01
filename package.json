@@ -1,7 +1,7 @@
 {
   "name": "crm-mellow",
   "productName": "CRM-Mellow",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Lector, notas, tareas y finanzas personales, local-first",
   "author": "yellowmellow",
   "license": "MIT",
@@ -29,6 +29,7 @@
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
+    "@fontsource/eb-garamond": "^6.0.1",
     "@fontsource/literata": "^5.3.0",
     "@fontsource/opendyslexic": "^5.3.0",
     "@fontsource/tinos": "^5.3.1",

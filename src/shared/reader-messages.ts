@@ -28,6 +28,14 @@ export interface FrameStyle {
   lineHeight: number
   /** Hueco entre columnas y a los lados, en %. */
   gap: number
+  /** Margen de arriba y de abajo, en píxeles. */
+  marginY: number
+  /** Ancho de la columna de texto, en veces el tamaño de la letra. */
+  width: number
+  /** Párrafos como en el libro, con sangría y sin hueco, o con hueco y sin sangría. */
+  paragraphs: 'libro' | 'sangria' | 'espacio'
+  hyphens: boolean
+  animated: boolean
   justify: boolean
   flow: 'paginated' | 'scrolled'
   maxColumns: 1 | 2
@@ -48,6 +56,12 @@ export type ToFrame =
   | { type: 'go'; to: 'next' | 'prev' | 'left' | 'right' }
   | { type: 'goTo'; href: string }
   | { type: 'goToFraction'; fraction: number }
+  /** Buscar en el libro (texto vacío: parar y quitar la marca). */
+  | { type: 'search'; id: number; query: string }
+  /** Ir a un resultado y marcarlo. */
+  | { type: 'goToMatch'; cfi: string }
+  /** Leer en voz alta: el marco da el texto párrafo a párrafo y lo marca. */
+  | { type: 'speak'; to: 'start' | 'next' | 'prev' | 'stop' }
 
 export interface FrameLocation {
   cfi: string
@@ -67,7 +81,19 @@ export interface FrameLocation {
   sectionPages: number | null
 }
 
+/** Un resultado de la búsqueda, con lo que tiene alrededor. */
+export interface BookMatch {
+  /** Dónde está: CFI (ebook) o número de página (PDF). */
+  target: string
+  chapter: string | null
+  pre: string
+  match: string
+  post: string
+}
+
 export interface BookInfo {
+  series: string | null
+  seriesNumber: number | null
   title: string | null
   author: string | null
   language: string | null
@@ -91,5 +117,13 @@ export type FromFrame =
   /** Toque en el libro: izquierda, centro o derecha de la pantalla. */
   | { type: 'tap'; zone: 'left' | 'center' | 'right' }
   | { type: 'key'; key: string }
+  /** Resultados según se encuentran; `done` al acabar. */
+  | { type: 'found'; id: number; items: BookMatch[]; progress: number; done: boolean }
+  /** Una nota al pie, para verla sin perder la página. */
+  | { type: 'note'; text: string; href: string }
+  /** El lector va a seguir un enlace del propio libro (para poder volver). */
+  | { type: 'jump' }
+  /** El párrafo que toca leer en voz alta (null: se acabó el libro). */
+  | { type: 'speech'; text: string | null; lang: string | null }
   | { type: 'link'; href: string }
   | { type: 'error'; message: string }

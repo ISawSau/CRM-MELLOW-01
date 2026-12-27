@@ -75,6 +75,8 @@ export async function addBookFiles(
     let title: string | null = null
     let author: string | null = null
     let pages: number | null = null
+    let series: string | null = null
+    let seriesNumber: number | null = null
     let cover: Blob | null = null
     try {
       if (bookFormat(ref.name) === 'pdf') {
@@ -86,6 +88,8 @@ export async function addBookFiles(
         const info = await inspectEbook(readerUrl, ref.name, data)
         title = info.title
         author = info.author
+        series = info.series
+        seriesNumber = info.seriesNumber
         cover = info.cover ? new Blob([info.cover], { type: info.coverType ?? 'image/jpeg' }) : null
       }
     } catch {
@@ -108,6 +112,8 @@ export async function addBookFiles(
     if (fields['estado']) values[fields['estado']] = 'por-leer'
     if (fields['archivo']) values[fields['archivo']] = [ref]
     if (fields['paginas'] && pages) values[fields['paginas']] = pages
+    if (fields['serie'] && series) values[fields['serie']] = series.slice(0, 200)
+    if (fields['numero'] && series && seriesNumber !== null) values[fields['numero']] = seriesNumber
     await call('data:create', {
       entity: BOOK_ENTITY,
       title: (title ?? fallback).slice(0, 500),

@@ -350,6 +350,13 @@ export const ipcSchemas = {
   'books:prefs': z.object({ device: readerDevice }),
   'books:setPrefs': z.object({ device: readerDevice, prefs: readerPrefsSchema }),
   'books:readingMode': z.object({ on: z.boolean(), volumeKeys: z.boolean().default(false) }),
+  /** Android: dice una frase con la voz del sistema y contesta al acabar (D-137). */
+  'books:speak': z.object({
+    text: z.string().min(1).max(3000),
+    lang: z.string().max(35).nullable().default(null),
+    rate: z.number().min(0.5).max(2.5).default(1),
+  }),
+  'books:stopSpeaking': z.void(),
 } as const
 
 export interface IpcOutputs {
@@ -467,6 +474,9 @@ export interface IpcOutputs {
   'books:prefs': ReaderPrefs
   'books:setPrefs': ReaderPrefs
   'books:readingMode': void
+  /** dicha, cortada o que no hay voz (sin motor de voz instalado). */
+  'books:speak': 'done' | 'stopped' | 'none'
+  'books:stopSpeaking': void
 }
 
 export type IpcChannel = keyof typeof ipcSchemas

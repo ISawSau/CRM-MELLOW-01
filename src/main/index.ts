@@ -40,6 +40,9 @@ if (process.platform === 'linux')
   process.env['LANGUAGE'] = getLocale() === 'en' ? 'en_GB:en' : 'es_ES:es'
 app.commandLine.appendSwitch('lang', intlLocale())
 
+// Linux: las voces del sistema (speech-dispatcher), para leer en voz alta (D-137).
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher')
+
 // Fuerza el sandbox de Chromium en todos los renderers.
 app.enableSandbox()
 registerPrivilegedScheme()

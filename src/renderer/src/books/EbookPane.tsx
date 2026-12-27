@@ -34,6 +34,9 @@ export function EbookPane({
     prev: () => frame.current?.post({ type: 'go', to: 'left' }),
     goTo: (href) => frame.current?.post({ type: 'goTo', href }),
     goToFraction: (fraction) => frame.current?.post({ type: 'goToFraction', fraction }),
+    search: (id, query) => frame.current?.post({ type: 'search', id, query }),
+    goToMatch: (m) => frame.current?.post({ type: 'goToMatch', cfi: m.target }),
+    speak: (to) => frame.current?.post({ type: 'speak', to }),
   }))
 
   // El libro se abre una vez; la apariencia se cambia sin volver a abrirlo.
@@ -60,6 +63,11 @@ export function EbookPane({
       } else if (m.type === 'tap') ev.onTap(m.zone)
       else if (m.type === 'link') ev.onLink(m.href)
       else if (m.type === 'key' && m.key === 'Escape') ev.onEscape()
+      else if (m.type === 'key' && m.key === 'Find') ev.onFind?.()
+      else if (m.type === 'found') ev.onFound?.(m)
+      else if (m.type === 'note') ev.onNote?.(m)
+      else if (m.type === 'jump') ev.onJump?.()
+      else if (m.type === 'speech') ev.onSpeech?.(m)
       else if (m.type === 'error') ev.onError(m.message)
     })
     void (async () => {

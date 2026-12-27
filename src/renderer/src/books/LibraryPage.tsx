@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { BOOK_ENTITY, FINISHED_FRACTION, type BookProgress } from '@shared/books'
 import type { RecordRow } from '@shared/data/records'
+import { parseFieldConfig } from '@shared/data/fields'
+import { formatNumber } from '@shared/format'
 import { t, tn } from '@shared/i18n'
 import { DataPage } from '../data/DataPage'
 import { FileThumb } from '../data/files'
@@ -12,7 +14,8 @@ import { durationLabel, percentLabel } from './format'
 import { useBookProgress, useBooksEvents, useReaderUrl, useReadingStats } from './hooks'
 import { addBooks, bookFieldIds, bookFile } from './import'
 import { ReadingGoalEditor } from './ReadingStats'
-import { Reader, type ReaderBook } from './Reader'
+import { Reader } from './Reader'
+import { SHELF_SORTS, shelfFilter, shelfSort, type ShelfBook, type ShelfSort } from './shelf'
 
 type Tab = 'leyendo' | 'por-leer' | 'leido' | 'todos' | 'lista'
 const TABS: { id: Tab; label: string }[] = [
@@ -22,17 +25,33 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'todos', label: 'Todos' },
   { id: 'lista', label: 'Lista' },
 ]
+const SORT_LABELS: Record<ShelfSort, string> = {
+  reciente: 'Lo último leído',
+  titulo: 'Título',
+  autor: 'Autor',
+  serie: 'Serie',
+  avance: 'Avance',
+  nuevo: 'Lo último añadido',
+}
+/** A partir de cuántos libros sale el buscador (con menos, se ven todos). */
+const SEARCH_FROM = 5
 const NO_SORT = [{ fieldId: 'updatedAt', dir: 'desc' as const }]
 
 function toBook(
   r: RecordRow,
   f: Record<string, string>,
   progress: Map<string, BookProgress>,
-): ReaderBook | null {
+): ShelfBook | null {
   const file = bookFile(r, f['archivo'])
   if (!file) return null
   const author = f['autor'] ? r.values[f['autor']] : undefined
   const state = f['estado'] ? r.values[f['estado']] : undefined
+  const text = (k: string) => {
+    const v = f[k] ? r.values[f[k]] : undefined
+    return typeof v === 'string' && v.trim() ? v.trim() : null
+  }
+  const number = f['numero'] ? r.values[f['numero']] : undefined
+  const tags = f['etiquetas'] ? r.values[f['etiquetas']] : undefined
   return {
     id: r.id,
     title: r.title || file.name,
@@ -40,6 +59,11 @@ function toBook(
     file,
     state: typeof state === 'string' ? state : null,
     progress: progress.get(r.id) ?? null,
+    series: text('serie'),
+    seriesNumber: typeof number === 'number' ? number : null,
+    tags: Array.isArray(tags) ? (tags as string[]) : [],
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
   }
 }
 
@@ -48,7 +72,7 @@ function BookCard({
   onRead,
   onDetails,
 }: {
-  book: ReaderBook
+  book: ShelfBook
   onRead: () => void
   onDetails: () => void
 }) {
@@ -76,6 +100,12 @@ function BookCard({
       <span className="book-meta">
         <span className="book-title">{book.title}</span>
         {book.author && <span className="faint book-author">{book.author}</span>}
+        {book.series && (
+          <span className="faint book-author">
+            {book.series}
+            {book.seriesNumber !== null && ` · ${formatNumber(book.seriesNumber)}`}
+          </span>
+        )}
         <span className="faint num book-pct">
           {book.state === 'leido'
             ? t('Leído')
@@ -117,7 +147,10 @@ export function LibraryPage({
   const stats = useReadingStats()
   const readerUrl = useReaderUrl()
   const [tab, setTab] = useState<Tab>('leyendo')
-  const [reading, setReading] = useState<ReaderBook | null>(null)
+  const [reading, setReading] = useState<ShelfBook | null>(null)
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<ShelfSort>('reciente')
+  const [tag, setTag] = useState<string | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
 
   const f = useMemo(() => bookFieldIds(fields.data ?? []), [fields.data])
@@ -125,17 +158,33 @@ export function LibraryPage({
     const p = new Map((progress.data ?? []).map((x) => [x.recordId, x]))
     return (records.data ?? [])
       .map((r) => toBook(r, f, p))
-      .filter((b): b is ReaderBook => b !== null)
+      .filter((b): b is ShelfBook => b !== null)
   }, [records.data, progress.data, f])
 
   // Seguir leyendo: el último que has abierto y no has terminado.
   const current = useMemo(
     () =>
       [...books]
-        .filter((b) => b.progress && b.progress.fraction < FINISHED_FRACTION && b.state !== 'leido')
+        .filter(
+          (b) =>
+            b.progress &&
+            b.progress.fraction < FINISHED_FRACTION &&
+            b.state !== 'leido' &&
+            b.state !== 'abandonado',
+        )
         .sort((a, b) => (b.progress!.updatedAt > a.progress!.updatedAt ? 1 : -1))[0] ?? null,
     [books],
   )
+  // Solo las etiquetas que lleva algún libro.
+  const tagField = fields.data?.find((x) => x.key === 'etiquetas')
+  const tags =
+    tagField?.type === 'multiselect'
+      ? parseFieldConfig('multiselect', tagField.config).options.filter((o) =>
+          books.some((b) => b.tags.includes(o.id)),
+        )
+      : []
+  const activeTag = tags.some((o) => o.id === tag) ? tag : null
+  const searching = query.trim() !== '' || activeTag !== null
   const shown =
     tab === 'todos' || tab === 'lista'
       ? books
@@ -206,7 +255,7 @@ export function LibraryPage({
         <div className="library-switch">{tabs}</div>
         <DataPage
           entity={BOOK_ENTITY}
-          num="04"
+          num="01"
           openRecordId={openRecordId}
           onOpenRecord={onOpenRecord}
         />
@@ -215,12 +264,17 @@ export function LibraryPage({
     )
 
   const s = stats.data
+  // Al buscar o filtrar por etiqueta se mira en toda la biblioteca, no solo en la pestaña.
+  const list = shelfSort(
+    shelfFilter(searching ? books : effectiveTab === tab ? shown : books, query, activeTag),
+    sort,
+  )
   return (
     <div className="data-page" data-testid="page-biblioteca">
       <div className="page library">
         <div className="section-head">
           <span className="eyebrow">
-            <span className="num">04</span> {t('biblioteca')}
+            <span className="num">01</span> {t('biblioteca')}
           </span>
           <h1 className="title">{t('Biblioteca')}</h1>
           <div className="form-actions">
@@ -286,6 +340,53 @@ export function LibraryPage({
 
         {tabs}
 
+        {books.length >= SEARCH_FROM && (
+          <div className="library-tools">
+            <input
+              className="input"
+              type="search"
+              value={query}
+              placeholder={t('Buscar título, autor o serie')}
+              aria-label={t('Buscar en la biblioteca')}
+              onChange={(e) => setQuery(e.target.value)}
+              data-testid="library-search"
+            />
+            <label>
+              <span className="faint">{t('Ordenar por')}</span>
+              <select
+                className="input"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as ShelfSort)}
+                data-testid="library-sort"
+              >
+                {SHELF_SORTS.map((x) => (
+                  <option key={x} value={x}>
+                    {t(SORT_LABELS[x])}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+        {tags.length > 0 && (
+          <div className="library-tags" role="group" aria-label={t('Etiquetas')}>
+            {tags.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className="btn"
+                aria-pressed={activeTag === o.id}
+                onClick={() => setTag(activeTag === o.id ? null : o.id)}
+              >
+                {t(o.label)}
+              </button>
+            ))}
+          </div>
+        )}
+        {books.length > 0 && searching && list.length === 0 && (
+          <p className="muted">{t('Ningún libro coincide.')}</p>
+        )}
+
         {records.isSuccess && books.length === 0 ? (
           <div className="empty">
             <h2>{t('Tu biblioteca está vacía')}</h2>
@@ -297,7 +398,7 @@ export function LibraryPage({
           </div>
         ) : (
           <ul className="book-grid" data-testid="book-grid">
-            {(effectiveTab === tab ? shown : books).map((b) => (
+            {list.map((b) => (
               <BookCard
                 key={b.id}
                 book={b}

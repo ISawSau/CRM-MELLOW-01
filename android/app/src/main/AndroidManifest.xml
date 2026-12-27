@@ -15,6 +15,13 @@
          con su huella SHA-256. Android pide permiso al usuario la primera vez. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Ver los motores de voz instalados, para leer en voz alta (D-137). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

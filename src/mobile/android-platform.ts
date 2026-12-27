@@ -83,6 +83,13 @@ export function androidPlatform(o: AndroidPlatformOptions): Platform {
     readingMode({ on, volumeKeys }) {
       void o.native({ kind: 'reading', on, volumeKeys })
     },
+    async speak({ text, lang, rate }) {
+      const r = await o.native({ kind: 'speak', text, lang: lang ?? '', rate })
+      return r === 'done' || r === 'stopped' ? r : 'none'
+    },
+    stopSpeaking() {
+      void o.native({ kind: 'stopSpeaking' })
+    },
     returnToAppUrl: RETURN_TO_APP_URL,
     // Datos móviles (D-131): lo pregunta al sistema cada vez (puede cambiar de red).
     async isMetered() {

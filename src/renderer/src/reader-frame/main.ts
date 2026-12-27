@@ -1,9 +1,11 @@
 import 'foliate-js/view.js'
 // Solo tipos de @shared/books: así el marco no carga zod ni el resto de la app.
 import type { BundledFont } from '@shared/books'
+import { findText } from '@shared/text-search'
 import { BUNDLED_FAMILY, dataUrlBytes, loadFontFaces } from '../books/fonts'
 import type {
   BookInfo,
+  BookMatch,
   FrameStyle,
   FromFrame,
   ReaderTocItem,
@@ -20,18 +22,33 @@ interface Contributor {
   name?: unknown
 }
 interface FoliateBook {
-  metadata?: { title?: unknown; author?: unknown; language?: unknown }
-  sections?: { size?: number; linear?: string }[]
+  metadata?: {
+    title?: unknown
+    author?: unknown
+    language?: unknown
+    belongsTo?: { series?: unknown }
+  }
+  sections?: {
+    size?: number
+    linear?: string
+    createDocument?: () => Promise<Document> | Document
+  }[]
+  resolveHref?: (href: string) => Resolved | null | Promise<Resolved | null>
   toc?: ReaderTocItem[]
   dir?: string
   rendition?: { layout?: string }
   transformTarget?: EventTarget
   getCover?: () => Promise<Blob | null> | Blob | null
 }
+interface Resolved {
+  index: number
+  anchor?: (doc: Document) => Element | Range | null
+}
 interface Paginator extends HTMLElement {
   setStyles?: (css: string) => void
   page?: number
   pages?: number
+  goTo(o: Resolved): Promise<void>
   getContents?: () => { doc: Document; index: number }[]
 }
 interface RelocateDetail {
@@ -46,7 +63,11 @@ interface FoliateView extends HTMLElement {
   renderer: Paginator
   open(file: File): Promise<void>
   init(o: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>
-  goTo(target: string): Promise<unknown>
+  lastLocation?: { range?: Range } | null
+  getCFI(index: number, range: Range): string
+  getProgressOf(index: number, range?: Range): { tocItem?: { label?: string } | null }
+  addAnnotation(a: { value: string }, remove?: boolean): Promise<unknown>
+  goTo(target: string | number): Promise<unknown>
   goToFraction(f: number): Promise<void>
   getSectionFractions(): number[]
   next(): Promise<void>
@@ -147,10 +168,12 @@ function css(s: FrameStyle): string {
     p, li, blockquote, dd {
       line-height: ${s.lineHeight} !important;
       text-align: ${s.justify ? 'justify' : 'start'};
-      hyphens: auto;
+      hyphens: ${s.hyphens ? 'auto' : 'manual'};
       widows: 2;
       orphans: 2;
     }
+    ${s.paragraphs === 'sangria' ? 'p { text-indent: 1.4em !important; margin-block: 0 !important; } h1 + p, h2 + p, h3 + p, h4 + p, hr + p, body > p:first-child { text-indent: 0 !important; }' : ''}
+    ${s.paragraphs === 'espacio' ? 'p { text-indent: 0 !important; margin-block: 0 0.8em !important; }' : ''}
     [align="left"] { text-align: left; }
     [align="right"] { text-align: right; }
     [align="center"] { text-align: center; }
@@ -270,16 +293,21 @@ function applyStyle(s: FrameStyle): void {
       () => {},
     )
   document.documentElement.style.background = s.bg
+  // Igual que los capítulos: si no, Chromium les pone un fondo opaco y se ve un recuadro.
+  document.documentElement.style.colorScheme = s.dark ? 'dark' : 'light'
   document.body.style.background = s.bg
   if (!view) return
   const r = view.renderer
   r.setAttribute('flow', s.flow)
   r.setAttribute('gap', `${s.gap}%`)
-  r.setAttribute('margin', '32px')
-  // Líneas de unas 75-80 letras, como un libro impreso, sea cual sea el tamaño (D-135).
-  r.setAttribute('max-inline-size', `${Math.max(400, Math.round(34 * 16 * (s.fontSize / 100)))}px`)
+  r.setAttribute('margin', `${s.marginY}px`)
+  // Ancho en veces la letra: las líneas tienen las mismas letras a cualquier tamaño (D-135).
+  r.setAttribute(
+    'max-inline-size',
+    `${Math.max(280, Math.round(s.width * 16 * (s.fontSize / 100)))}px`,
+  )
   r.setAttribute('max-column-count', String(s.maxColumns))
-  r.setAttribute('animated', '')
+  r.toggleAttribute('animated', s.animated)
   r.setStyles?.(css(s))
 }
 
@@ -313,7 +341,244 @@ function onKey(e: KeyboardEvent): void {
   } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
     e.preventDefault()
     void (e.key === 'ArrowRight' ? view.goRight() : view.next())
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    e.preventDefault()
+    send({ type: 'key', key: 'Find' })
   } else if (e.key === 'Escape') send({ type: 'key', key: 'Escape' })
+}
+
+// --- Notas al pie (D-137) ----------------------------------------------------------------
+
+const types = (el: Element | null) =>
+  `${el?.getAttributeNS('http://www.idpf.org/2007/ops', 'type') ?? ''} ${el?.getAttribute('role') ?? ''}`
+const isSuper = (el: Element | null): boolean => {
+  if (!el) return false
+  if (el.matches('sup')) return true
+  const v = el.ownerDocument.defaultView?.getComputedStyle(el).verticalAlign ?? ''
+  return v === 'super' || v === 'top' || v === 'text-top'
+}
+/** ¿El enlace es la llamada a una nota? Lo dice el libro o va en superíndice. */
+function isNoteLink(a: Element): boolean {
+  const t = types(a)
+  if (/\b(noteref|doc-noteref|glossref|doc-glossref|biblioref|doc-biblioref)\b/.test(t)) return true
+  if (/backlink/.test(t)) return false
+  return (
+    isSuper(a) || (a.children.length === 1 && isSuper(a.children[0]!)) || isSuper(a.parentElement)
+  )
+}
+
+/** Más largo que esto no es una nota: se va allí. */
+const NOTE_MAX = 6000
+
+/** El texto de la nota, o null si el enlace no lleva a una nota corta. */
+async function noteText(v: FoliateView, href: string): Promise<string | null> {
+  const target = await v.book.resolveHref?.(href)
+  const section = target ? v.book.sections?.[target.index] : null
+  if (!target?.anchor || !section?.createDocument) return null
+  const doc = await section.createDocument()
+  const at = target.anchor(doc)
+  let el = at && 'startContainer' in at ? at.startContainer.parentElement : at
+  if (!el) return null
+  // El destino suele ser un ancla dentro de la nota: se sube hasta su bloque.
+  while (el.matches('a, span, sup, sub, em, strong, i, b, small, big') && el.parentElement)
+    el = el.parentElement
+  el = el.closest('aside, li, dd') ?? el
+  if (el === doc.body || el === doc.documentElement) return null
+  // Un título: es un capítulo, no una nota.
+  if (el.matches('h1, h2, h3, section, article') || el.querySelector('h1, h2')) return null
+  const text = blocksOf(el)
+    .map((b) => (b.textContent ?? '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n\n')
+  return text && text.length <= NOTE_MAX ? text : null
+}
+
+function onLinkClick(v: FoliateView, e: Event): void {
+  const { a, href } = (e as CustomEvent<{ a: Element; href: string }>).detail
+  const follow = () => {
+    send({ type: 'jump' })
+    void v.goTo(href)
+  }
+  e.preventDefault()
+  if (!isNoteLink(a)) return follow()
+  noteText(v, href).then(
+    (text) => (text ? send({ type: 'note', text, href }) : follow()),
+    () => follow(),
+  )
+}
+
+// --- Buscar (D-137) ----------------------------------------------------------------------
+
+const MARK = 'foliate-search:'
+const MAX_MATCHES = 300
+let searchId = 0
+let marked: string | null = null
+
+function clearMark(): void {
+  if (marked) void view?.addAnnotation({ value: MARK + marked }, true).catch(() => {})
+  marked = null
+}
+
+const BLOCK = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, dd, dt, figcaption, pre, td, th'
+/** Los bloques de texto de dentro (sin repetir los que contienen a otros). */
+function blocksOf(root: Element): Element[] {
+  const all = [...root.querySelectorAll(BLOCK)].filter((b) => (b.textContent ?? '').trim())
+  const leaves = all.filter((b) => !all.some((o) => o !== b && b.contains(o)))
+  return leaves.length ? leaves : [root]
+}
+
+/** Los trozos de texto de un capítulo, con un salto entre bloques distintos. */
+function textNodes(doc: Document): { parts: string[]; nodes: (Text | null)[] } {
+  const parts: string[] = []
+  const nodes: (Text | null)[] = []
+  const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_TEXT)
+  let last: Element | null = null
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    const parent = n.parentElement
+    if (!parent || parent.closest('script, style, title')) continue
+    const block = parent.closest(`${BLOCK}, div, body`)
+    if (last && block !== last) {
+      parts.push(' ')
+      nodes.push(null)
+    }
+    last = block
+    parts.push(n.data)
+    nodes.push(n)
+  }
+  return { parts, nodes }
+}
+
+async function search(id: number, query: string): Promise<void> {
+  searchId = id
+  const v = view
+  clearMark()
+  if (!v || !query.trim()) return
+  const sections = v.book.sections ?? []
+  let total = 0
+  for (let index = 0; index < sections.length; index++) {
+    const make = sections[index]!.createDocument
+    if (!make) continue
+    const items: BookMatch[] = []
+    try {
+      const doc = await make.call(sections[index])
+      if (searchId !== id || view !== v) return
+      const { parts, nodes } = textNodes(doc)
+      for (const m of findText(parts, query, MAX_MATCHES - total)) {
+        const from = nodes[m.start[0]]
+        const to = nodes[m.end[0]]
+        if (!from || !to) continue
+        const range = doc.createRange()
+        range.setStart(from, m.start[1])
+        range.setEnd(to, m.end[1])
+        let chapter: string | null = null
+        try {
+          chapter = v.getProgressOf(index, range).tocItem?.label?.trim() || null
+        } catch {
+          // Sin índice: el resultado va sin capítulo.
+        }
+        items.push({
+          target: v.getCFI(index, range),
+          chapter,
+          pre: m.pre,
+          match: m.match,
+          post: m.post,
+        })
+      }
+    } catch {
+      // Un capítulo que no se puede leer no para la búsqueda.
+    }
+    total += items.length
+    const done = total >= MAX_MATCHES
+    if (items.length || index % 5 === 0 || done)
+      send({ type: 'found', id, items, progress: (index + 1) / sections.length, done })
+    if (done) return
+    // Deja respirar al lector entre capítulos.
+    await new Promise((r) => setTimeout(r))
+  }
+  send({ type: 'found', id, items: [], progress: 1, done: true })
+}
+
+async function goToMatch(cfi: string): Promise<void> {
+  clearMark()
+  if (!view) return
+  await view.goTo(cfi)
+  marked = cfi
+  await view.addAnnotation({ value: MARK + cfi })
+}
+
+// --- Leer en voz alta (D-137) --------------------------------------------------------------
+
+let speaking: { index: number; blocks: Element[]; at: number } | null = null
+
+function paintSpoken(on: boolean): void {
+  const el = speaking?.blocks[speaking.at] as HTMLElement | undefined
+  if (on) el?.style?.setProperty('background-color', 'rgb(255 190 60 / 28%)', 'important')
+  else el?.style?.removeProperty('background-color')
+}
+
+function currentDoc(): { doc: Document; index: number } | null {
+  return view?.renderer.getContents?.()[0] ?? null
+}
+
+async function speak(to: 'start' | 'next' | 'prev' | 'stop'): Promise<void> {
+  const v = view
+  paintSpoken(false)
+  if (!v || to === 'stop') {
+    speaking = null
+    return
+  }
+  const load = (from: 'visible' | 'first') => {
+    const c = currentDoc()
+    if (!c?.doc.body) return null
+    const blocks = blocksOf(c.doc.body).filter((b) => (b.textContent ?? '').trim())
+    let at = 0
+    const range = v.lastLocation?.range
+    if (from === 'visible' && range) {
+      at = blocks.findIndex((b) => {
+        try {
+          return range.comparePoint(b, b.childNodes.length) >= 0
+        } catch {
+          return false
+        }
+      })
+      if (at < 0) at = 0
+    }
+    return { index: c.index, blocks, at }
+  }
+  // Si se ha pasado de capítulo a mano, se sigue por donde se está.
+  const same = speaking && currentDoc()?.index === speaking.index
+  if (to === 'start' || !speaking || !same) speaking = load('visible')
+  else speaking.at += to === 'next' ? 1 : -1
+  if (speaking && speaking.at < 0) speaking.at = 0
+  while (speaking && !(speaking.blocks[speaking.at]?.textContent ?? '').trim()) {
+    if (speaking.at < speaking.blocks.length - 1) {
+      speaking.at++
+      continue
+    }
+    // Se acabó el capítulo: el siguiente.
+    const sections = v.book.sections ?? []
+    let index = speaking.index + 1
+    while (index < sections.length && sections[index]!.linear === 'no') index++
+    if (index >= sections.length) {
+      speaking = null
+      break
+    }
+    await v.goTo(index)
+    if (view !== v) return
+    const next = load('first')
+    speaking = next?.blocks.length ? next : { index, blocks: [], at: 0 }
+  }
+  const el = speaking?.blocks[speaking.at]
+  if (!speaking || !el) return send({ type: 'speech', text: null, lang: null })
+  paintSpoken(true)
+  const { index } = speaking
+  await v.renderer.goTo({ index, anchor: () => el }).catch(() => {})
+  send({
+    type: 'speech',
+    text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    lang:
+      el.closest('[lang]')?.getAttribute('lang') || el.ownerDocument.documentElement.lang || null,
+  })
 }
 
 /** Cerrar un libro (foliate falla si aún no ha pintado nada: da igual). */
@@ -329,6 +594,9 @@ function closeView(v: FoliateView | null): void {
 
 async function makeView(name: string, data: ArrayBuffer): Promise<FoliateView> {
   closeView(view)
+  speaking = null
+  marked = null
+  searchId = 0
   const v = document.createElement('foliate-view') as FoliateView
   document.body.append(v)
   await v.open(new File([data], name))
@@ -377,6 +645,8 @@ async function open(msg: Extract<ToFrame, { type: 'open' }>): Promise<void> {
       sectionPages,
     })
   })
+  // Enlaces del propio libro: las notas al pie se enseñan sin moverse; los demás, se siguen.
+  v.addEventListener('link', (e) => onLinkClick(v, e))
   // Enlaces a webs: los abre la app fuera (si son https); los internos, el lector.
   v.addEventListener('external-link', (e) => {
     e.preventDefault()
@@ -404,7 +674,11 @@ async function inspect(msg: Extract<ToFrame, { type: 'inspect' }>): Promise<void
   const m = v.book.metadata ?? {}
   const blob = await Promise.resolve(v.book.getCover?.() ?? null).catch(() => null)
   const cover = blob ? await blob.arrayBuffer() : null
+  const s = Array.isArray(m.belongsTo?.series) ? m.belongsTo.series[0] : m.belongsTo?.series
+  const position = Number((s as { position?: unknown } | undefined)?.position)
   const info: BookInfo = {
+    series: s ? contributor(s) : null,
+    seriesNumber: Number.isFinite(position) && position > 0 ? position : null,
     title: languageMap(m.title),
     author: contributor(m.author),
     language: Array.isArray(m.language) ? languageMap(m.language[0]) : languageMap(m.language),
@@ -446,6 +720,15 @@ addEventListener('message', (e: MessageEvent<ToFrame>) => {
       break
     case 'goToFraction':
       void view?.goToFraction(msg.fraction)
+      break
+    case 'search':
+      void search(msg.id, msg.query)
+      break
+    case 'goToMatch':
+      void goToMatch(msg.cfi).catch(() => {})
+      break
+    case 'speak':
+      void speak(msg.to).catch(() => send({ type: 'speech', text: null, lang: null }))
       break
   }
 })

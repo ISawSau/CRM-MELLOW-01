@@ -110,6 +110,8 @@ export const IPC_CHANNELS = [
   'books:prefs',
   'books:setPrefs',
   'books:readingMode',
+  'books:speak',
+  'books:stopSpeaking',
 ] as const
 
 export const IPC_EVENTS = [

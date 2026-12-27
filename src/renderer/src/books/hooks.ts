@@ -44,6 +44,14 @@ export function useReadingStats() {
   return useQuery({ queryKey: ['books', 'stats'], queryFn: () => call('books:stats') })
 }
 
+export function useReaderPrefsQuery() {
+  const device = readerDevice()
+  return useQuery({
+    queryKey: ['books', 'prefs', device],
+    queryFn: () => call('books:prefs', { device }),
+  })
+}
+
 export function useReaderPrefs(): [ReaderPrefs, (patch: Partial<ReaderPrefs>) => void] {
   const qc = useQueryClient()
   const device = readerDevice()

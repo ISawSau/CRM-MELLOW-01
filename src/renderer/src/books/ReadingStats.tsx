@@ -1,14 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
-import { BOOK_ENTITY, FINISHED_FRACTION, type ReadingStats } from '@shared/books'
+import { useState } from 'react'
+import type { ReadingStats } from '@shared/books'
 import { t, tn } from '@shared/i18n'
 import { FileThumb } from '../data/files'
-import { useFields, useRecords } from '../data/hooks'
+import { useCurrentBook } from './current'
 import { call } from '../lib/ipc'
 import { dayLabel, durationLabel, percentLabel } from './format'
-import { useBookProgress, useBooksEvents, useReadingStats } from './hooks'
-import { bookFieldIds, bookFile } from './import'
-import { Reader, type ReaderBook } from './Reader'
+import { useBooksEvents, useReadingStats } from './hooks'
+import { Reader } from './Reader'
+import type { ReaderBook } from './shelf'
 
 /** «3 de 24 libros en 2026», editable. */
 export function ReadingGoalEditor({ stats }: { stats: ReadingStats }) {
@@ -99,34 +99,8 @@ export function WeekBars({ stats }: { stats: ReadingStats }) {
 export function ReadingCard({ onNavigate }: { onNavigate: (section: string) => void }) {
   useBooksEvents()
   const stats = useReadingStats()
-  const progress = useBookProgress()
-  const fields = useFields(BOOK_ENTITY)
-  const records = useRecords(BOOK_ENTITY, { filters: [], match: 'all', sorts: [] })
+  const { book: current } = useCurrentBook()
   const [reading, setReading] = useState<ReaderBook | null>(null)
-
-  const current = useMemo(() => {
-    const f = bookFieldIds(fields.data ?? [])
-    const byId = new Map((records.data ?? []).map((r) => [r.id, r]))
-    const p = [...(progress.data ?? [])]
-      .filter((x) => x.fraction < FINISHED_FRACTION)
-      .sort((a, b) => (b.updatedAt > a.updatedAt ? 1 : -1))
-    for (const x of p) {
-      const r = byId.get(x.recordId)
-      const file = r ? bookFile(r, f['archivo']) : null
-      const state = r && f['estado'] ? r.values[f['estado']] : null
-      if (!r || !file || state === 'leido') continue
-      const author = f['autor'] ? r.values[f['autor']] : null
-      return {
-        id: r.id,
-        title: r.title || file.name,
-        author: typeof author === 'string' ? author : null,
-        file,
-        state: typeof state === 'string' ? state : null,
-        progress: x,
-      } satisfies ReaderBook
-    }
-    return null
-  }, [fields.data, records.data, progress.data])
 
   const s = stats.data
   return (
