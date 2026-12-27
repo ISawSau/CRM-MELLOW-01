@@ -1,3 +1,13 @@
+## Novedades de la 0.23.0 · Finanzas
+
+- **Finanzas, sección nueva:** apunta lo que ingresas, lo que gastas y lo que apartas, y mira cuánto queda cada mes. Con el total de ingresos y una cifra de gastos ya basta.
+- **Aviso cada mes** para apuntar el que acaba de terminar, hasta que lo marques como repasado. Eliges desde qué día, o lo apagas. Nunca enseña importes.
+- **Personal y LLC** juntos o por separado.
+- **Ahorro con objetivo:** qué porcentaje quieres apartar, para qué y cuántos meses te quedan a este ritmo.
+- **Lo que se repite** (alquiler, cuotas…) se guarda una vez y se añade a cada mes de un toque.
+- **Historial** con la gráfica de los últimos 12 meses, y todo exportable a CSV.
+- **En dólares u otra moneda:** se convierte sola al cambio oficial del BCE de ese día.
+
 ## Novedades de la 0.22.0 · El lector, a fondo
 
 - **Abre directamente tu libro:** al desbloquear la app sigues donde lo dejaste. Se apaga en Aa, abajo del todo.
@@ -7,6 +17,7 @@
 - **Leer en voz alta** (los auriculares, junto a la barra): con las voces de tu equipo, sin internet, marcando el párrafo. En Android hace falta un motor de voz; GrapheneOS no trae ninguno de serie.
 - **Mucha más personalización** en Aa: colores a tu gusto, temas crema, gris y azul noche, letra Garamond, ancho de la página, márgenes de arriba y abajo, sangría o hueco entre párrafos, guiones, animación, qué hace cada toque y qué se ve con los controles ocultos. Con «El mío» guardas tu combinación.
 - **Biblioteca:** busca, ordena (también por serie) y filtra por etiqueta. La serie y su número se leen del archivo al añadirlo.
+- **Arreglado:** si cerrabas un libro y lo volvías a abrir enseguida, podías retroceder alguna página.
 - **Arreglado en el ordenador:** las barras de arriba y abajo ya no tapan las primeras y últimas líneas de la página.
 
 ## Novedades de la 0.21.0 · Sin relleno

@@ -1373,8 +1373,24 @@ Segunda parte del rediseño (D-136). De las ideas propuestas, el usuario descart
 - **Volver:** se guarda la posición antes de cada salto (hasta 10) y el botón se va a las ocho páginas pasadas. Saltar al final ya no pregunta si has terminado el libro.
 - **Voz:** en el escritorio, `speechSynthesis` y solo con voces locales: las que van por internet mandarían el texto del libro a un servidor. En Linux hace falta speech-dispatcher. En Android la WebView no tiene voz, así que la app usa el motor de voz del sistema (`Voice.java`). Va por frases de hasta 220 letras, para poder parar al momento y porque hay voces que se callan con textos largos.
 - **Las barras ya no tapan el texto en el ordenador:** antes iban encima del libro. Ahora tienen su sitio y, al ocultarlas, el libro ocupa toda la ventana. En el móvil siguen encima, porque se ocultan al pasar página.
+- **Reabrir enseguida:** el lector partía de la posición que tenía la biblioteca en pantalla, que podía ser de antes de la última página (un test del CI falló por eso en main). Ahora espera a que termine de guardarse y se la pide al motor.
 - **Personalización:** las preferencias nuevas tienen valor por defecto, así que las guardadas siguen valiendo sin migrar. «El mío» es una copia de la apariencia (no de cómo se maneja el lector) dentro de las propias preferencias. Al elegir un fondo propio con el que el texto no se leería, el color del texto cambia a claro u oscuro.
 - **`color-scheme` del marco:** tiene que ser el mismo que el de los capítulos; si no, Chromium les pone un fondo opaco y con un fondo de color se veía un recuadro.
 - **Letra nueva:** EB Garamond (OFL), dentro de la app como las demás.
 - **Serie y número:** campos nuevos del libro, leídos del EPUB (`belongs-to-collection` o los de Calibre).
 - **Tests:** búsqueda, frases, «El mío» y estantería en unidad; en el escritorio, buscar, saltar y volver, notas, voz (con una de mentira y sin ninguna), colores propios y abrir la app en el libro.
+
+### D-138 · Finanzas (v0.23.0)
+
+Tercera parte del rediseño (D-136). El usuario quiere un aviso cada mes para apuntar lo ingresado y lo gastado, con su historial. Trabaja con una LLC y ahora ahorra para montar su propia tienda; el colchón y la inversión son «a futuro».
+
+- **Tabla propia, no el motor de datos:** los campos numéricos del motor son de coma flotante y aquí los importes van en céntimos enteros. Los totales nunca se guardan: salen siempre de los movimientos.
+- **El ahorro es un movimiento** («apartar» o «sacar del ahorro»), no un gasto: así «lo que queda» y «lo ahorrado» cuadran sin cuentas bancarias, que nadie ha pedido.
+- **Personal o LLC** es un dato de cada movimiento. No se calculan impuestos: con una LLC dependen de cada caso, y eso queda para la fase 19 con fuentes oficiales.
+- **Aviso:** del mes anterior, desde el día elegido, y solo a partir de que se entra por primera vez en Finanzas (si no, avisaría de meses en los que no se usaba). Como los demás, el del sistema no lleva importes ni nombres (D-107).
+- **Los fijos no se añaden solos:** la app propone y el usuario pulsa. Su id en cada mes es siempre el mismo, así dos equipos no los duplican al sincronizar.
+- **Tipos de cambio:** los del BCE (D-056; comprobado hoy que el archivo sigue igual). Solo se guardan los de las monedas que se usan, para no sincronizar miles de filas. Vale el último publicado en los 7 días anteriores; si no lo hay, el importe se ve y no se suma.
+- **Gráfica en SVG propio:** son 24 barras; no compensa una librería.
+- **El documento de finanzas del usuario no se sube al repositorio:** es público y tenía datos personales.
+- **Tests:** sumas en céntimos, dueños, fijos en meses cortos, aviso, tipos de cambio con y sin red, CSV y la pantalla entera.
+- **Una sola entrega:** la 0.21 no llegó a publicarse (el fallo de arriba) y la 0.22 iba detrás; las tres salen juntas en la 0.23.0.

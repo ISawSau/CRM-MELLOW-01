@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.20 · 27 de diciembre de 2026
+Versión 0.21 · 27 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -222,8 +222,8 @@ Tabla genérica de vínculos (campo de relación, id de origen, id de destino, p
 
 - Pantalla de contraseña con una animación ASCII a la derecha (gravedad como en yellowmellow.cc, el ojo o la cerradura; elegible en Ajustes, D-096). Por defecto, una distinta cada vez; en el móvil va encima del formulario y se oculta con el teclado abierto (D-119).
 - **Perfil:** un bloque de Ajustes con nombre, foto, moneda y zona horaria. La foto se reduce a 256 px y va dentro de la base de datos cifrada; la zona horaria decide qué es «hoy».
-- **Inicio:** tres tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Tareas de hoy y atrasadas, y Notas recientes y fijadas.
-- **Barra lateral:** Inicio y Biblioteca; Tareas, Notas y Contactos; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
+- **Inicio:** cuatro tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Tareas de hoy y atrasadas, Este mes (finanzas) y Notas recientes y fijadas.
+- **Barra lateral:** Inicio y Biblioteca; Tareas, Notas, Contactos y Finanzas; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
 
 ### 7.2 Biblioteca y lector (fase 15)
 
@@ -273,10 +273,15 @@ Para leer libros dentro de la app, sobre todo en el móvil (D-123). Es para leer
 
 Para saber cada mes cuánto ha entrado, cuánto ha salido y cuánto se ha apartado. Los datos reales van solo en la bóveda; aquí no se escriben cifras personales.
 
-- **Aviso mensual** para apuntar lo ingresado y lo gastado del mes que acaba.
-- **Movimientos** (ingresos, gastos y ahorro) con su historial y el resumen de cada mes.
+- **Mes:** ingresado, gastado, apartado y lo que queda; en qué se va el dinero, y la lista de movimientos. Basta con el total de ingresos y una cifra de gastos; el detalle es opcional.
+- **Movimientos:** ingreso, gasto, apartar (al ahorro) o sacar del ahorro, con fecha, concepto, categoría y de quién es (personal o LLC). Se ve todo junto o por separado.
+- **Lo que se repite cada mes** se guarda una vez y se añade a cada mes de un toque. Nada se añade solo.
+- **Aviso mensual** para apuntar lo ingresado y lo gastado el mes que acaba: en la propia sección, en la barra lateral, en Inicio y como aviso del sistema una vez al día, sin importes, hasta marcar el mes como repasado. Se elige el día o se apaga.
+- **Historial:** gráfica de los últimos 12 meses y tabla de todos.
+- **Ahorro:** porcentaje de lo ingresado que se quiere apartar (20 % de serie), para qué se ahorra, cuánto hace falta y cuántos meses quedan a este ritmo.
+- **Otras monedas:** se convierten a la del perfil con el tipo del BCE de ese día. Sin tipo, el importe se ve, pero no se suma.
 - Importes en céntimos enteros, nunca en coma flotante. Los totales se calculan a partir de los movimientos.
-- Ahorro con un objetivo. El colchón, el simulador y la inversión quedan para la fase 19, cuando el usuario empiece a invertir.
+- Exportar a CSV. El colchón, el simulador y la inversión quedan para la fase 19, cuando el usuario empiece a invertir.
 
 ### 7.6 Ajustes
 
