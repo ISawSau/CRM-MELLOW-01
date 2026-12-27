@@ -2,30 +2,25 @@
 
 **English** · [Español](README.es.md)
 
-A personal CRM for Meta media buyers. It runs on Windows, Linux and Android, works offline and keeps all your data encrypted in a single portable folder (the _vault_). It is free, has no accounts or servers, and never writes to your ad accounts.
+A personal app for reading and day-to-day life: a book library and reader, tasks, notes and contacts. It runs on Windows, Linux and Android, works offline and keeps all your data encrypted in a single portable folder (the _vault_). It is free and has no accounts or servers.
+
+> Up to 0.20 this was a CRM for Meta media buyers. That part was removed in 0.21; the last version that has it is [0.20.5](https://github.com/ISawSau/CRM-MELLOW-01/releases/tag/v0.20.5).
 
 The interface is in Spanish (Spain) and English (UK); you pick the language on the password screen or in Settings.
 
 ## What it does
 
-- **Clients and contacts** with pipelines, custom fields, saved views (table, list, kanban, calendar, gallery), filters, undo and a recycle bin.
-- **Meta Ads, read-only:** campaigns, ad sets and ads with daily history, an Ads Manager-style table, your own calculated metrics (safe formula parser, no `eval`), breakdowns, a click-through to each ad's public preview and colour coding against each client's CPA or ROAS target.
-- **Analysis:** dashboards, period comparisons, alerts, monthly spend pacing, creative fatigue detection and A/B test tracking with a significance test.
-- **Tasks, briefs and notes,** with templates and a timer that logs hours per client.
-- **Creative and copy library:** encrypted files with thumbnails, linked automatically to the ads that use them.
-- **Billing:** invoices, payments, revenue and profit per hour, PDF reports for clients.
-- **File tools** (desktop): compress and convert images, video (FFmpeg) and PDFs.
-- **Gmail, read-only:** email threads per client and contact.
 - **Book library and reader:** PDF, EPUB, MOBI, AZW3, FB2 and CBZ (DRM-free), stored encrypted and synced to your phone; a full-screen reader built for mobile (tap or swipe, volume keys, themes, reading-friendly fonts up to 400 %, sharper scanned PDFs), your place kept across devices, reading streak and a yearly goal. Ebooks render in an isolated frame that cannot run the book's scripts or reach the app.
+- **Tasks** with a board, lists, calendar, repeats and checklists; rich-text **notes** and **contacts**.
+- **Your own collections** with any fields you need, saved views (table, list, kanban, calendar, gallery), filters, formulas, undo and a recycle bin.
 - **Sync between devices** through your own Google Drive or any synced folder: only the changes travel (small encrypted packs), edits made on two devices at once are merged, and it syncs on its own a few seconds after each change. Automatic backups included.
-- **Personalisation:** theme editor, configurable home cards, section icons and custom collections.
+- **Personalisation:** theme editor, configurable home cards, section icons and mobile bottom bar.
 
 ## Privacy and security
 
 - Everything lives in the vault folder you choose. The database is SQLite encrypted with SQLCipher 4; attached files are encrypted with AES-256-GCM. Your password goes through Argon2id and there is a recovery key in case you forget it.
-- Meta and Google tokens are stored only inside the encrypted database.
-- The Meta connection uses only the `ads_read` permission: the app cannot create, edit, pause or delete ads, or change budgets.
-- No telemetry. The only network requests go to Meta, Google (if you connect them) and, unless you turn it off, a daily check on this repository's GitHub Releases for a new version.
+- Google tokens are stored only inside the encrypted database.
+- No telemetry. The only network requests go to Google (if you connect Drive) and, unless you turn it off, a check on this repository's GitHub Releases for a new version.
 - Electron hardening: context isolation, sandbox, no Node in the renderer, strict CSP, external links open in your browser.
 
 ## Install
@@ -41,14 +36,13 @@ Download the file for your system from **[Releases](https://github.com/ISawSau/C
 
 `SHA256SUMS.txt` lets you check the downloads. To update, install the new version on top: your data is in the vault, never in the app.
 
-## Connecting your accounts
+## Connecting Google Drive (optional)
 
-The app never ships with shared credentials: you create your own (free) keys and they stay in your vault.
+For syncing devices. The app never ships with shared credentials: you create your own (free) keys and they stay in your vault.
 
-- **Google Drive and Gmail:** in [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the _Google Drive API_ (and the _Gmail API_ if you want email), configure the consent screen and add yourself as a test user. Then create an OAuth client of type **Desktop app** and paste its client ID (it ends in `.apps.googleusercontent.com`) and secret into the app. The same desktop client also works on Android. Drive access uses the `drive.file` scope, so the app only sees the files it creates.
-- **Meta:** in Business Settings, create a system user, assign it your ad accounts with view-only access and generate a token for your app with only the `ads_read` permission and expiry set to _Never_. Paste it in _Campaigns_.
+In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the _Google Drive API_, configure the consent screen and add yourself as a test user. Then create an OAuth client of type **Desktop app** and paste its client ID (it ends in `.apps.googleusercontent.com`) and secret into the app. The same desktop client also works on Android. Drive access uses the `drive.file` scope, so the app only sees the files it creates.
 
-The app walks you through these steps on each settings screen.
+Settings → Sync walks you through these steps.
 
 ## Building from source
 
@@ -105,6 +99,6 @@ This is a personal tool shared as is. Bug reports and suggestions are welcome in
 
 [MIT](LICENSE) © yellowmellow.
 
-The desktop installers also include FFmpeg (GPL-3.0, run as a separate program) and libheif (LGPL-3.0). Their licences and sources are listed in [`build/licencias/`](build/licencias/LEEME.txt).
+The font licences are listed in [`build/licencias/`](build/licencias/LEEME.txt).
 
-CRM Mellow is not affiliated with or endorsed by Meta or Google.
+CRM Mellow is not affiliated with or endorsed by Google.

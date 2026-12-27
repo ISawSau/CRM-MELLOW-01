@@ -1,3 +1,14 @@
+## Novedades de la 0.21.0 · Sin relleno
+
+La app cambia de rumbo: deja de ser un CRM de media buying y se queda con lo que se usa.
+
+- **Se queda:** Biblioteca y lector, Tareas, Notas, Contactos y tus colecciones. Inicio trae solo eso: el libro que estás leyendo, las tareas de hoy y las notas recientes.
+- **Se va:** Meta, clientes, briefs, creatividades, tests, facturación, horas, informes, Gmail, documentos y las herramientas de imagen, vídeo y PDF. El perfil pasa a ser un bloque de Ajustes con nombre, foto, moneda y zona horaria.
+- **Tus contactos no se tocan:** el cliente que tenían enlazado queda escrito en un campo nuevo, «Empresa».
+- **Ocupa mucho menos:** la base de datos suelta todo el histórico de Meta, y el programa ya no lleva FFmpeg.
+- **Antes de borrar nada se hace una copia** de la bóveda en su carpeta `backups/` («antes-de-migrar…»). Si no la necesitas, puedes borrarla a mano para recuperar el espacio.
+- **Actualiza todos tus equipos:** hasta que lo hagas, los que sigan con la versión anterior avisarán de que hay que actualizar para sincronizar.
+
 ## Novedades de la 0.20.5 · Leer como en un libro impreso
 
 - **Formato clásico por defecto en el lector:** papel blanco, letra de libro impreso (del estilo de Times, va dentro de la app y se ve igual en Windows, Linux y Android), texto justificado y **una sola página a la vez**, con líneas de longitud cómoda.
