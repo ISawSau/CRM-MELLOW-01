@@ -6,9 +6,10 @@ CRM Mellow
   Código fuente: https://github.com/ISawSau/CRM-MELLOW-01
 
 Tipos de letra (dentro de la app)
-  Archivo, DM Sans y JetBrains Mono (la interfaz) y Tinos, Literata, Atkinson Hyperlegible
-  y OpenDyslexic (el lector de libros), de los paquetes de Fontsource, sin modificar.
+  Archivo, DM Sans y JetBrains Mono (la interfaz) y Tinos, EB Garamond, Literata,
+  Atkinson Hyperlegible y OpenDyslexic (el lector de libros), de los paquetes de Fontsource, sin modificar.
   Licencia: SIL Open Font License 1.1 (textos completos en fuente-*-OFL-1.1.txt).
   Origen: https://fontsource.org, https://github.com/googlefonts/tinos,
+  https://github.com/octaviopardo/EBGaramond12,
   https://github.com/googlefonts/literata,
   https://www.brailleinstitute.org/freefont y https://opendyslexic.org

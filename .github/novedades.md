@@ -1,3 +1,14 @@
+## Novedades de la 0.22.0 · El lector, a fondo
+
+- **Abre directamente tu libro:** al desbloquear la app sigues donde lo dejaste. Se apaga en Aa, abajo del todo.
+- **Buscar en el libro** (la lupa o Ctrl+F): da igual si escribes tildes o mayúsculas. Funciona en EPUB y en PDF con texto.
+- **Notas al pie sin perder la página:** tócalas y salen en una ventanita.
+- **Volver tras un salto:** si vas a otro sitio por el índice, un enlace, la búsqueda o la barra, aparece «Volver a la página…».
+- **Leer en voz alta** (los auriculares, junto a la barra): con las voces de tu equipo, sin internet, marcando el párrafo. En Android hace falta un motor de voz; GrapheneOS no trae ninguno de serie.
+- **Mucha más personalización** en Aa: colores a tu gusto, temas crema, gris y azul noche, letra Garamond, ancho de la página, márgenes de arriba y abajo, sangría o hueco entre párrafos, guiones, animación, qué hace cada toque y qué se ve con los controles ocultos. Con «El mío» guardas tu combinación.
+- **Biblioteca:** busca, ordena (también por serie) y filtra por etiqueta. La serie y su número se leen del archivo al añadirlo.
+- **Arreglado en el ordenador:** las barras de arriba y abajo ya no tapan las primeras y últimas líneas de la página.
+
 ## Novedades de la 0.21.0 · Sin relleno
 
 La app cambia de rumbo: deja de ser un CRM de media buying y se queda con lo que se usa.
