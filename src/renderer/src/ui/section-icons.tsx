@@ -292,6 +292,7 @@ export const DEFAULT_SECTION_ICONS: Record<string, string> = {
   contactos: 'contact',
   tareas: 'list-todo',
   finanzas: 'wallet',
+  noticias: 'newspaper',
   biblioteca: 'book-open',
   papelera: 'trash-2',
   ajustes: 'settings',

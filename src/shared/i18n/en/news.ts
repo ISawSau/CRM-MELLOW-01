@@ -1,0 +1,71 @@
+/** Textos en inglés de Noticias (D-139). */
+export const news: Record<string, string> = {
+  '{bank} baja los tipos de interés': '{bank} cuts interest rates',
+  '{bank} sube los tipos de interés': '{bank} raises interest rates',
+  '{bank} mantiene los tipos de interés': '{bank} keeps interest rates unchanged',
+  'El BCE': 'The ECB',
+  'La Reserva Federal': 'The Federal Reserve',
+  'El Banco de Inglaterra': 'The Bank of England',
+  'Se comenta, aún no es un hecho.': 'Being discussed, not a fact yet.',
+  'en inglés': 'in English',
+  'No se han podido mirar las noticias.': 'The news could not be checked.',
+  Noticias: 'News',
+  'Mirando…': 'Checking…',
+  Nivel: 'Level',
+  'Todos los temas': 'All topics',
+  'No han respondido: {list}.': 'No answer from: {list}.',
+  'Nada con estos filtros': 'Nothing with these filters',
+  'Aún no hay noticias': 'No news yet',
+  'Hace falta conexión a internet. Pulsa «Actualizar».':
+    'An internet connection is needed. Press “Refresh”.',
+  'Fuentes y cómo se marcan': 'Sources and how they are marked',
+  'La marca es automática: unas reglas leen el titular y, en las decisiones de la Fed y el BCE, la nota oficial. Se basa en la escuela austriaca y puede equivocarse. No es un consejo de inversión.':
+    'The mark is automatic: a set of rules reads the headline and, for Fed and ECB decisions, the official statement. It follows the Austrian school and can be wrong. It is not investment advice.',
+  'escuela austriaca y liberal': 'Austrian and classical liberal',
+  Peligro: 'Danger',
+  Atención: 'Caution',
+  'Buena señal': 'Good sign',
+  Informativa: 'Information',
+  'Oro y plata': 'Gold and silver',
+  'Tipos e inflación': 'Rates and inflation',
+  'Deuda e impuestos': 'Debt and taxes',
+  Bolsa: 'Stock market',
+  'Materias primas': 'Commodities',
+  'Crédito más barato de lo que permite el ahorro real: anima a invertir donde no toca y prepara la siguiente crisis (ciclo de Mises y Hayek).':
+    'Credit cheaper than real savings allow: it encourages bad investments and sets up the next crisis (Mises and Hayek’s cycle).',
+  'Dinero nuevo de la nada: pierde valor el que ya tienes y gana quien lo recibe primero (efecto Cantillon).':
+    'New money out of nothing: yours loses value and whoever gets it first gains (Cantillon effect).',
+  'Un precio puesto por ley deja de informar: suele acabar en escasez.':
+    'A price set by law stops carrying information: it usually ends in shortages.',
+  'Ataca la propiedad privada, la base del ahorro y de la inversión.':
+    'It attacks private property, the basis of saving and investment.',
+  'Las pérdidas las paga otro: premia el riesgo y mantiene vivas las malas inversiones.':
+    'Someone else pays the losses: it rewards risk and keeps bad investments alive.',
+  'Frena el crédito artificial, pero saca a la luz las malas inversiones: puede haber caídas.':
+    'It curbs artificial credit but exposes the bad investments: markets may fall.',
+  'Más dinero para los mismos bienes: la subida de precios llega después.':
+    'More money for the same goods: higher prices come later.',
+  'Tu dinero compra menos. El origen suele estar en el dinero creado antes.':
+    'Your money buys less. The cause is usually money created earlier.',
+  'La deuda de hoy se paga con impuestos o con inflación mañana.':
+    'Today’s debt is paid with tomorrow’s taxes or inflation.',
+  'Lo que gasta el Estado sale del ahorro y de la inversión privada.':
+    'What the State spends comes out of private saving and investment.',
+  'Menos ahorro y menos inversión privada.': 'Less saving and less private investment.',
+  'Encarecen lo que compras y rompen la división del trabajo.':
+    'They make what you buy dearer and break the division of labour.',
+  'Más control del banco central sobre el dinero de cada uno.':
+    'More central bank control over everyone’s money.',
+  'Cuando el oro marca máximos suele ser por desconfianza en las monedas.':
+    'When gold hits record highs it is usually distrust in currencies.',
+  'Suele ser la resaca del crédito barato: se corrigen las malas inversiones.':
+    'Usually the hangover from cheap credit: bad investments are being corrected.',
+  'Tu dinero pierde valor más despacio.': 'Your money loses value more slowly.',
+  'Deja más ahorro en manos de la gente. Mejor aún si también baja el gasto.':
+    'It leaves more savings with people. Better still if spending falls too.',
+  'Menos deuda que pagar después con impuestos o inflación.':
+    'Less debt to pay later with taxes or inflation.',
+  'Más sitio para el mercado y menos dinero creado.':
+    'More room for the market and less money created.',
+  'Los tipos se quedan como están.': 'Rates stay as they are.',
+}

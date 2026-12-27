@@ -41,7 +41,7 @@ function GoogleForm({ onDone }: { onDone: () => void }) {
       <ol className="steps">
         <li>
           {t('Entra en')} <strong>console.cloud.google.com</strong>{' '}
-          {t('con tu cuenta de Google y crea un proyecto (gratis), por ejemplo «CRM Mellow».')}
+          {t('con tu cuenta de Google y crea un proyecto (gratis), por ejemplo «Mellow Reader».')}
         </li>
         <li>
           {t('En')} <strong>{t('APIs y servicios → Biblioteca')}</strong>

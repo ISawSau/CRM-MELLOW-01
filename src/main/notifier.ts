@@ -3,7 +3,7 @@ import { t, tn } from '@shared/i18n'
 import type { Platform } from './platform'
 import type { VaultService } from './vault/vault-service'
 
-const APP = 'CRM Mellow'
+const APP = 'Mellow Reader'
 const TASKS_EVERY_MS = 30 * 60_000
 
 /**

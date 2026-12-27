@@ -899,12 +899,13 @@ export class SyncService {
     if (!text) return null
     const raw = JSON.parse(text) as { format?: unknown; version?: unknown; vaultId?: unknown }
     if (raw?.format !== 'crm-mellow-sync')
-      throw new Error(t('El destino tiene un sync.json que no es de CRM Mellow.'))
+      throw new Error(t('El destino tiene un sync.json que no es de Mellow Reader.'))
     if (raw.vaultId !== this.vault.vaultId)
       throw new Error(t('El destino tiene otra bóveda: elige otra carpeta o desconecta.'))
     if (raw.version === 1) {
       const m = manifestSchema.safeParse(raw)
-      if (!m.success) throw new Error(t('El destino tiene un sync.json que no es de CRM Mellow.'))
+      if (!m.success)
+        throw new Error(t('El destino tiene un sync.json que no es de Mellow Reader.'))
       return { v1: m.data }
     }
     const m = manifestV2Schema.safeParse(raw)

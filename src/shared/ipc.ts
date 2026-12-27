@@ -29,6 +29,7 @@ import {
   type MonthDetail,
   type Movement,
 } from './finance'
+import { newsSettingsSchema, type NewsList, type NewsSettings } from './news'
 import {
   bookProgressSchema,
   readerPrefsSchema,
@@ -367,6 +368,9 @@ export const ipcSchemas = {
     rate: z.number().min(0.5).max(2.5).default(1),
   }),
   'books:stopSpeaking': z.void(),
+  'news:list': z.void(),
+  'news:refresh': z.object({ force: z.boolean() }),
+  'news:setSettings': newsSettingsSchema,
   'finance:summary': z.object({ scope: z.enum(SCOPES).nullable().default(null) }),
   'finance:month': z.object({
     month: monthSchema,
@@ -500,6 +504,9 @@ export interface IpcOutputs {
   /** dicha, cortada o que no hay voz (sin motor de voz instalado). */
   'books:speak': 'done' | 'stopped' | 'none'
   'books:stopSpeaking': void
+  'news:list': NewsList
+  'news:refresh': void
+  'news:setSettings': NewsSettings
   'finance:summary': FinanceSummary
   'finance:month': MonthDetail
   'finance:save': Movement
@@ -531,5 +538,7 @@ export interface IpcEvents {
   'books:changed': null
   /** Ha cambiado algo de Finanzas. */
   'finance:changed': null
+  /** Hay noticias nuevas o han cambiado sus ajustes. */
+  'news:changed': null
 }
 export type IpcEvent = keyof IpcEvents

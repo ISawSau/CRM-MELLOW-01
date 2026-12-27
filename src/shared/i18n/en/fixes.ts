@@ -21,8 +21,8 @@ export const fixes: Record<string, string> = {
   Repetición: 'Recurrence',
   'facturacion|Beneficio': 'Profit',
   // Móvil (D-101)
-  'No hay ninguna bóveda de CRM Mellow en este Google Drive. Comprueba que has entrado con la misma cuenta de Google que en el ordenador y que allí está activada la sincronización con Google Drive (con un id de cliente del mismo proyecto de Google Cloud).':
-    'There is no CRM Mellow vault in this Google Drive. Check that you signed in with the same Google account as on your computer and that Google Drive sync is turned on there (with a client ID from the same Google Cloud project).',
+  'No hay ninguna bóveda de Mellow Reader en este Google Drive. Comprueba que has entrado con la misma cuenta de Google que en el ordenador y que allí está activada la sincronización con Google Drive (con un id de cliente del mismo proyecto de Google Cloud).':
+    'There is no Mellow Reader vault in this Google Drive. Check that you signed in with the same Google account as on your computer and that Google Drive sync is turned on there (with a client ID from the same Google Cloud project).',
   '«{name}» es demasiado grande para el móvil (máximo 200 MB).':
     '“{name}” is too large for the phone (200 MB maximum).',
   '02 · traer bóveda': '02 · bring vault',
@@ -32,8 +32,8 @@ export const fixes: Record<string, string> = {
     'Use the same Google client ID and secret as on your computer (Settings → Sync). Your browser will open so you can sign in to Google; when you are done, come back here and unlock with your usual password.',
   'Id de cliente de Google': 'Google client ID',
   'Secreto del cliente': 'Client secret',
-  'Esperando a Google… Completa el acceso en el navegador y vuelve aquí (o pulsa «Volver a CRM Mellow» en la página de Google).':
-    'Waiting for Google… Finish signing in in your browser and come back here (or tap “Back to CRM Mellow” on the Google page).',
+  'Esperando a Google… Completa el acceso en el navegador y vuelve aquí (o pulsa «Volver a Mellow Reader» en la página de Google).':
+    'Waiting for Google… Finish signing in in your browser and come back here (or tap “Back to Mellow Reader” on the Google page).',
   'Conectar y traer': 'Connect and bring',
   'en otro dispositivo': 'on another device',
   'Traer desde Google Drive': 'Bring from Google Drive',
@@ -46,7 +46,7 @@ export const fixes: Record<string, string> = {
   'Google Drive no responde. Comprueba la conexión a internet.':
     'Google Drive is not responding. Check your internet connection.',
   'Trayendo la bóveda desde Google Drive…': 'Bringing the vault from Google Drive…',
-  'Volver a CRM Mellow': 'Back to CRM Mellow',
+  'Volver a Mellow Reader': 'Back to Mellow Reader',
   'No hay ninguna conexión con Google esperando respuesta. Vuelve a empezar.':
     'No Google connection is waiting for a reply. Start again.',
   'Esa dirección no lleva la respuesta de Google. Copia la dirección completa de la barra del navegador, la que empieza por http://127.0.0.1':
@@ -77,13 +77,13 @@ export const fixes: Record<string, string> = {
   '{done} MB': '{done} MB',
   'Volver a intentarlo': 'Try again',
   'Abrir otra vez la página de Google': 'Open the Google page again',
-  '¿El navegador no vuelve a CRM Mellow?': 'The browser does not come back to CRM Mellow?',
+  '¿El navegador no vuelve a Mellow Reader?': 'The browser does not come back to Mellow Reader?',
   'Al terminar en Google, el navegador va a una dirección que empieza por http://127.0.0.1 (puede que diga que no se puede abrir la página). Cópiala entera de la barra de direcciones y pégala aquí.':
     'When you finish on Google, the browser goes to an address that starts with http://127.0.0.1 (it may say the page cannot be opened). Copy the whole address from the address bar and paste it here.',
   'Dirección del navegador': 'Browser address',
   'Usar esta dirección': 'Use this address',
-  'No se ha podido llegar a Google. Comprueba la conexión a internet y que CRM Mellow tiene permiso para usar la red (en GrapheneOS: Ajustes → Apps → CRM Mellow → Permisos → Red).':
-    'Could not reach Google. Check your internet connection and that CRM Mellow is allowed to use the network (on GrapheneOS: Settings → Apps → CRM Mellow → Permissions → Network).',
+  'No se ha podido llegar a Google. Comprueba la conexión a internet y que Mellow Reader tiene permiso para usar la red (en GrapheneOS: Ajustes → Apps → Mellow Reader → Permisos → Red).':
+    'Could not reach Google. Check your internet connection and that Mellow Reader is allowed to use the network (on GrapheneOS: Settings → Apps → Mellow Reader → Permissions → Network).',
   // Actualizar desde la app (D-120)
   'GitHub respondió {status}.': 'GitHub replied {status}.',
   'GitHub no ha dado una versión publicada.': 'GitHub did not return a published version.',
@@ -107,8 +107,8 @@ export const fixes: Record<string, string> = {
   Descarga: 'Download',
   'Instalando la versión {latest}: la app se cerrará y se abrirá la nueva.':
     'Installing version {latest}: the app will close and the new one will open.',
-  'Android tiene que permitir a CRM Mellow instalar apps: actívalo en el ajuste que se acaba de abrir, vuelve y pulsa otra vez «Actualizar».':
-    'Android has to allow CRM Mellow to install apps: turn it on in the setting that just opened, come back and tap “Update” again.',
+  'Android tiene que permitir a Mellow Reader instalar apps: actívalo en el ajuste que se acaba de abrir, vuelve y pulsa otra vez «Actualizar».':
+    'Android has to allow Mellow Reader to install apps: turn it on in the setting that just opened, come back and tap “Update” again.',
   'Bajada y comprobada. Para instalarla, abre una terminal y pega:':
     'Downloaded and checked. To install it, open a terminal and paste:',
   'No se ha podido actualizar: {message}': 'Could not update: {message}',

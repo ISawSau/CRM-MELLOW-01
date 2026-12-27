@@ -10,6 +10,7 @@ import type { Platform } from './platform'
 import { SyncService } from './sync/sync-service'
 import { isVaultFolder } from './vault/vault-file'
 import { VaultService } from './vault/vault-service'
+import { NewsService } from './news/news-service'
 import { FinanceService } from './finance/finance-service'
 import { BooksService } from './books/books-service'
 
@@ -23,6 +24,7 @@ export interface BackendOptions {
   testUrls?: {
     google?: string | undefined
     ecb?: string | undefined
+    news?: string | undefined
   }
   /**
    * API de la última versión de GitHub (D-114). Sin indicar, la oficial; null la
@@ -94,6 +96,10 @@ export function createBackend(o: BackendOptions): Backend {
     data: { onChange: (change) => emit('data:changed', change) },
   })
   const books = new BooksService(vault, { onChange: () => emit('books:changed', null) })
+  const news = new NewsService(vault, {
+    onChange: () => emit('news:changed', null),
+    baseUrl: urls.news ?? (platform.isPackaged() ? undefined : null),
+  })
   const finance = new FinanceService(vault, {
     onChange: () => emit('finance:changed', null),
     ecbUrl: urls.ecb ?? (platform.isPackaged() ? undefined : null),
@@ -108,6 +114,7 @@ export function createBackend(o: BackendOptions): Backend {
       emit('data:changed', { entity: null, undo: vault.data.undoState() })
       emit('books:changed', null)
       emit('finance:changed', null)
+      emit('news:changed', null)
     },
     // Los libros se bajan siempre, aunque pasen del límite: son para leerlos en el móvil.
     alwaysDownload: () => books.bookFileIds(),
@@ -166,6 +173,7 @@ export function createBackend(o: BackendOptions): Backend {
     updates,
     books,
     finance,
+    news,
     readerUrl: o.readerUrl,
     lockWithSync,
     platform,

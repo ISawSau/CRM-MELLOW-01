@@ -164,6 +164,24 @@ export const movements = sqliteTable(
   (t) => [index('movements_date_idx').on(t.date)],
 )
 
+/**
+ * Titulares de los canales RSS (D-139). No se sincroniza ni se exporta: cada equipo los baja
+ * y se borran a los 60 días.
+ */
+export const newsItems = sqliteTable(
+  'news_items',
+  {
+    id: text('id').primaryKey(),
+    source: text('source').notNull(),
+    title: text('title').notNull(),
+    url: text('url').notNull(),
+    publishedAt: text('published_at').notNull(),
+    /** baja | sube | mantiene, en las decisiones de tipos */
+    decision: text('decision'),
+  },
+  (t) => [index('news_items_date_idx').on(t.publishedAt)],
+)
+
 // --- Biblioteca (fase 15, D-123) -------------------------------------------------------
 
 /** Por dónde va cada libro (uno por registro de la entidad `libro`). */

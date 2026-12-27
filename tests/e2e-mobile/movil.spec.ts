@@ -105,7 +105,7 @@ test('las demás pantallas caben a lo ancho', async () => {
     await shot(`08-${s}`)
     await noHorizontalScroll()
   }
-  for (const s of ['contactos', 'finanzas', 'papelera', 'ajustes']) {
+  for (const s of ['contactos', 'finanzas', 'noticias', 'papelera', 'ajustes']) {
     await page.getByTestId('mobile-menu').click()
     await page.getByTestId(`nav-${s}`).click()
     await page.waitForTimeout(500)

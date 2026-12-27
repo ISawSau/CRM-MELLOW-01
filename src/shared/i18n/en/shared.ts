@@ -187,8 +187,8 @@ export const shared: Record<string, string> = {
   tema: 'theme',
   'No es un JSON válido.': 'This is not valid JSON.',
   'El tema no es válido ({detail}).': 'The theme is not valid ({detail}).',
-  'Crea un tema de colores para mi app de escritorio CRM Mellow.':
-    'Create a colour theme for my desktop app CRM Mellow.',
+  'Crea un tema de colores para mi app de escritorio Mellow Reader.':
+    'Create a colour theme for my desktop app Mellow Reader.',
   'Lo que quiero: {wish}': 'What I want: {wish}',
   'Responde SOLO con un JSON con exactamente esta estructura (mismas claves):':
     'Reply ONLY with a JSON with exactly this structure (same keys):',

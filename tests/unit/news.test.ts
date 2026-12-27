@@ -1,0 +1,197 @@
+import { globSync, readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it } from 'vitest'
+import { EN } from '@shared/i18n/en'
+import {
+  classify,
+  NEWS_REASONS,
+  newsTopic,
+  readDecision,
+  titleDecision,
+  type NewsLevel,
+} from '@shared/news'
+import { NewsService } from '../../src/main/news/news-service'
+import { feedDate, parseRss } from '../../src/main/news/rss'
+import { VaultService } from '../../src/main/vault/vault-service'
+import { TEST_KDF, tempDir } from './helpers'
+
+const vaults: VaultService[] = []
+afterEach(() => {
+  for (const v of vaults.splice(0)) v.dispose()
+})
+
+const item = (title: string, link: string, date: string) =>
+  `<item><title>${title}</title><link>${link}</link><pubDate>${date}</pubDate></item>`
+
+describe('marcas de las noticias (D-139)', () => {
+  const cases: [string, NewsLevel, string | null, boolean?][] = [
+    // Lo que pidió el usuario: bajar los tipos, en rojo.
+    ['La Fed recorta los tipos de interés en 25 puntos básicos', 'peligro', 'bajan-tipos'],
+    ['El BCE bajó los tipos por sorpresa', 'peligro', 'bajan-tipos'],
+    ['Nueva bajada de tipos en Suiza', 'peligro', 'bajan-tipos'],
+    ['Fed cuts interest rates again', 'peligro', 'bajan-tipos'],
+    // Si solo se comenta, todavía no es rojo.
+    ['El BCE podría bajar los tipos en marzo', 'atencion', 'bajan-tipos', true],
+    ['El oro sube por las expectativas de recorte de tipos', 'atencion', 'bajan-tipos', true],
+    // Y si no los bajan, no se marca.
+    ['El BCE descarta bajar los tipos', 'neutral', null],
+    ['La Fed mantiene los tipos y no los baja', 'neutral', null],
+    // No son tipos de interés.
+    ['Bajan los tipos de cambio en Asia', 'neutral', null],
+    ['Trump cuts tax rates for companies', 'favorable', 'menos-impuestos'],
+    ['Unemployment rate falls, stocks lower', 'neutral', null],
+    ['El Banco de Japón compra deuda: nuevas compras de bonos', 'peligro', 'imprimir'],
+    ['El Gobierno aprueba un tope al precio del gas', 'peligro', 'precios'],
+    ['El Gobierno limita los precios de los alimentos', 'peligro', 'precios'],
+    ['Rescate bancario de 5.000 millones', 'peligro', 'rescates'],
+    ['El BCE sube los tipos de interés', 'atencion', 'suben-tipos'],
+    ['La inflación sube más de lo esperado', 'atencion', 'inflacion', false],
+    ['La inflación baja al 2 %', 'favorable', 'inflacion-baja'],
+    ['El déficit público marca un récord', 'atencion', 'deuda'],
+    ['El oro marca un nuevo máximo histórico', 'atencion', 'refugio'],
+    ['El Ibex cierra plano', 'neutral', null],
+  ]
+  it.each(cases)('%s → %s', (title, level, reason, maybe) => {
+    const v = classify(title)
+    expect([v.level, v.reason]).toEqual([level, reason])
+    if (maybe !== undefined) expect(v.maybe).toBe(maybe)
+  })
+
+  it('las notas oficiales: qué han decidido', () => {
+    const fed = (x: string) =>
+      `The Committee decided to ${x} the target range for the federal funds rate by 1/4 percentage point`
+    expect(readDecision(fed('lower'))).toBe('baja')
+    expect(readDecision(fed('raise'))).toBe('sube')
+    expect(readDecision('The Committee decided to maintain the target range')).toBe('mantiene')
+    expect(
+      readDecision('The Governing Council today decided to lower the three key ECB interest rates'),
+    ).toBe('baja')
+    expect(readDecision('The Committee decided to publish the minutes')).toBeNull()
+    expect(titleDecision('Bank Rate maintained at 4% - December 2026')).toBe('mantiene')
+    expect(titleDecision('Bank Rate reduced to 3.75%')).toBe('baja')
+    expect(classify('Federal Reserve issues FOMC statement', 'baja').level).toBe('peligro')
+  })
+
+  it('solo temas de dinero, y de los bancos centrales solo la política monetaria', () => {
+    expect(newsTopic('El precio del oro sube')).toBe('metales')
+    expect(newsTopic('El Ibex sube un 1 %')).toBe('bolsa')
+    expect(newsTopic('Buque de guerra avistado frente a Cuba')).toBeNull()
+    expect(newsTopic('Goldman ficha a un directivo')).toBeNull()
+    expect(newsTopic('Bank of England statement: Persia International Bank Plc', true)).toBeNull()
+    expect(newsTopic('Monetary policy decisions', true)).toBe('tipos')
+  })
+
+  it('cada motivo tiene su traducción', () => {
+    for (const r of Object.values(NEWS_REASONS)) expect(EN[r], r).toBeTruthy()
+  })
+})
+
+describe('canales RSS', () => {
+  it('lee titular, enlace y fecha; lo raro se salta', () => {
+    const xml = `<rss><channel><title>Canal</title>
+      ${item('<![CDATA[Oro &amp; plata: «sube» <b>hoy</b>]]>', 'https://a.example/1', 'Thu, 24 Dec 2026 08:00:00 +0100')}
+      ${item('It&amp;#8217;s gold', 'https://a.example/2', '2026-12-26 16:04:27')}
+      ${item('Malo', 'javascript:alert(1)', '2026-12-26 16:04:27')}
+      ${item('Sin cifrar', 'http://a.example/3', '2026-12-26 16:04:27')}
+      ${item('Sin fecha', 'https://a.example/4', 'ayer')}</channel></rss>`
+    expect(parseRss(xml)).toEqual([
+      {
+        title: 'Oro & plata: «sube» hoy',
+        url: 'https://a.example/1',
+        publishedAt: '2026-12-24T07:00:00.000Z',
+      },
+      { title: 'It’s gold', url: 'https://a.example/2', publishedAt: '2026-12-26T16:04:27.000Z' },
+    ])
+    expect(feedDate('Thu, 17 Dec 2026 12:00:00 Z')).toBe('2026-12-17T12:00:00.000Z')
+    expect(parseRss('<html>nada</html>')).toEqual([])
+  })
+})
+
+describe('servicio de noticias', () => {
+  async function setup() {
+    const vault = new VaultService({ kdf: TEST_KDF })
+    vaults.push(vault)
+    await vault.create(tempDir(), 'Boveda', 'contraseña de prueba')
+    let now = new Date('2026-12-27T10:00:00Z')
+    const urls: string[] = []
+    const FED = 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm'
+    const news = new NewsService(vault, {
+      now: () => now,
+      http: (input) => {
+        const u = String(input)
+        urls.push(u)
+        const ok = (b: string) => Promise.resolve(new Response(b))
+        if (u.includes('press_monetary'))
+          return ok(
+            item('Federal Reserve issues FOMC statement', FED, 'Wed, 9 Dec 2026 19:00:00 GMT') +
+              item(
+                'Federal Reserve issues FOMC statement',
+                'https://malo.example/x',
+                'Tue, 8 Dec 2026 19:00:00 GMT',
+              ),
+          )
+        if (u === FED)
+          return ok('<p>The Committee decided to <b>lower</b> the target range for the rate</p>')
+        if (u.includes('news_11') || u.includes('news_25'))
+          return ok(
+            item(
+              'El oro sube',
+              `https://es.investing.com/${u.slice(-6, -4)}`,
+              '2026-12-26 16:00:00',
+            ) +
+              item('El oro de hace meses', 'https://es.investing.com/viejo', '2026-06-01 16:00:00'),
+          )
+        if (u.includes('cobden')) return Promise.reject(new Error('sin red'))
+        return ok('<rss></rss>')
+      },
+    })
+    return { vault, news, urls, setNow: (s: string) => (now = new Date(s)) }
+  }
+
+  it('por novedad, con la decisión leída de la nota oficial', async () => {
+    const { news, urls, setNow } = await setup()
+    await news.refresh()
+    const l = news.list()
+    expect(l.items.map((i) => [i.title, i.level, i.decision])).toEqual([
+      ['El oro sube', 'neutral', null],
+      ['Federal Reserve issues FOMC statement', 'peligro', 'baja'],
+      ['Federal Reserve issues FOMC statement', 'neutral', null],
+    ])
+    // Un medio caído no estropea los demás, y se dice cuál.
+    expect(l.failed).toEqual(['The Cobden Centre'])
+    // La nota solo se abre en la web del propio banco.
+    expect(urls.some((u) => u.includes('malo.example'))).toBe(false)
+    const n = urls.length
+    await news.refresh()
+    expect(urls).toHaveLength(n)
+    setNow('2026-12-27T10:30:00Z')
+    await news.refresh()
+    expect(urls.length).toBeGreaterThan(n)
+    // La nota ya leída no se vuelve a pedir.
+    expect(urls.filter((u) => u.includes('monetary20261209a'))).toHaveLength(1)
+  })
+
+  it('un medio apagado ni se pide ni se enseña; las antiguas se borran', async () => {
+    const { vault, news, urls, setNow } = await setup()
+    await news.refresh()
+    news.setSettings({ off: ['investing'] })
+    expect(news.list().items.every((i) => i.source === 'fed')).toBe(true)
+    urls.length = 0
+    setNow('2027-03-01T10:00:00Z')
+    await news.refresh(true)
+    expect(urls.some((u) => u.includes('investing'))).toBe(false)
+    expect(vault.sqlite.prepare('SELECT COUNT(*) AS n FROM news_items').get()).toEqual({ n: 0 })
+  })
+})
+
+// Una sola `\\p{…}` en el motor y la app de Android no arranca: su Node no trae ICU.
+it('el motor no usa propiedades Unicode en las expresiones regulares', () => {
+  const bad = globSync('src/{main,shared,mobile}/**/*.ts')
+    // Solo lo usa la interfaz.
+    .filter((f) => !f.endsWith('text-search.ts'))
+    .filter((f) =>
+      readFileSync(f, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+        .includes('\\p{'),
+    )
+  expect(bad).toEqual([])
+})

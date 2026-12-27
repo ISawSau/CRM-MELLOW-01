@@ -51,7 +51,7 @@ export function UpdateProgress({ s }: { s: UpdateStatus }) {
     return (
       <span data-testid="update-progress">
         {t(
-          'Android tiene que permitir a CRM Mellow instalar apps: actívalo en el ajuste que se acaba de abrir, vuelve y pulsa otra vez «Actualizar».',
+          'Android tiene que permitir a Mellow Reader instalar apps: actívalo en el ajuste que se acaba de abrir, vuelve y pulsa otra vez «Actualizar».',
         )}
       </span>
     )
@@ -101,7 +101,7 @@ export function UpdateBanner() {
     <div className="update-banner" role="status" data-testid="update-banner">
       <span className="marker" aria-hidden="true" />
       <span>
-        {t('Hay una versión nueva de CRM Mellow: {latest} (tienes la {current}).', {
+        {t('Hay una versión nueva de Mellow Reader: {latest} (tienes la {current}).', {
           latest: s.latest,
           current: s.current,
         })}{' '}

@@ -105,7 +105,7 @@ export async function cloneFromDrive(o: CloneOptions): Promise<string> {
       'INVALID_INPUT',
       undefined,
       t(
-        'No hay ninguna bóveda de CRM Mellow en este Google Drive. Comprueba que has entrado con la misma cuenta de Google que en el ordenador y que allí está activada la sincronización con Google Drive (con un id de cliente del mismo proyecto de Google Cloud).',
+        'No hay ninguna bóveda de Mellow Reader en este Google Drive. Comprueba que has entrado con la misma cuenta de Google que en el ordenador y que allí está activada la sincronización con Google Drive (con un id de cliente del mismo proyecto de Google Cloud).',
       ),
     )
   let target = join(o.parentPath, 'CRM-Boveda')
