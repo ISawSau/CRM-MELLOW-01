@@ -1474,3 +1474,22 @@ El usuario pide comprobar varias veces la interfaz en el ordenador y en su móvi
 - **Marcas de la temperatura:** bajar los tipos, peligro; subirlos, atención; inflación por encima del 2 %, atención, y desde el 4 %, peligro.
 - **Poder de compra:** cada mes apartado se compara con los precios del último dato; lo que se saca se descuenta de lo más antiguo. De los meses sin dato no se inventa nada.
 - **`market_data` no se sincroniza:** es público y cada equipo lo baja.
+
+### D-147 · Buscar en todos los libros (v0.28.0)
+
+- **El texto se saca una vez** en el mismo marco aislado del lector (los PDF, con pdf.js) y se guarda en `text/` de la bóveda, comprimido y cifrado como los archivos.
+- **Fuera de la base de datos:** cada instantánea de la sincronización y cada copia de seguridad lleva la base entera, y el texto de una biblioteca las haría enormes. No se sincroniza ni se copia: cada equipo lo rehace.
+- **Sin índice:** se recorre el texto de cada libro, de uno en uno. Un índice de palabras no encontraría frases ni trozos y ocuparía otro tanto.
+- **Sin `\p{…}`:** el Node de Android no trae esas tablas; las tildes se quitan con una lista.
+- **Mirar no es leer:** abrir un resultado no cambia la página guardada ni el estado del libro hasta que se pasan unas páginas.
+- Un PDF escaneado o un libro que no se puede leer se guarda vacío, para no intentarlo cada vez.
+
+### D-148 · Curiosidades de lectura (v0.28.0)
+
+El usuario las quiere «en un sitio relativamente oculto, que no sea una función principal»: un enlace pequeño al final de la Biblioteca. Salen de los ratos de lectura que ya se guardaban. El ritmo no se da con menos de media hora leída.
+
+### D-149 · Resumen de la semana (v0.28.0)
+
+- **Tarjeta «Tu semana» en Inicio,** solo el domingo (la que acaba) y el lunes (la anterior): el resto de la semana no ocupa sitio. Se quita como las demás.
+- **Un aviso el domingo desde las 18:00,** sin ningún dato (D-107), y solo si hay algo que contar.
+- **Tareas hechas:** las que están hechas y se tocaron por última vez esa semana; no se guarda cuándo se marcó cada una.

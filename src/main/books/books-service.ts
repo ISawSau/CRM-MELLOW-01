@@ -1,5 +1,6 @@
 import {
   BOOK_ENTITY,
+  FINISHED_FRACTION,
   bookProgressSchema,
   readerPrefsFromStored,
   readerPrefsSchema,
@@ -10,10 +11,15 @@ import {
   type BookStats,
   type ReaderPrefs,
   type ReadingDay,
+  type ReadingCuriosities,
   type ReadingGoal,
   type ReadingSession,
   type ReadingStats,
 } from '@shared/books'
+import { deflateSync, inflateSync } from 'node:zlib'
+import { bookFormat } from '@shared/books'
+import { searchSections, tidyText, type LibraryResult } from '@shared/library-search'
+import type { BookSection } from '@shared/reader-messages'
 import { localDateOf, shiftDate, todayIn } from '@shared/data/dates'
 import type { FileRef } from '@shared/data/fields'
 import { AppError } from '@shared/errors'
@@ -199,6 +205,133 @@ export class BooksService {
       if (Array.isArray(files)) for (const f of files as FileRef[]) ids.add(f.id)
     }
     return ids
+  }
+
+  // --- Buscar en toda la biblioteca (D-147) ---------------------------------------------
+
+  /** Los libros con su primer archivo. */
+  private shelf(): { id: string; title: string; author: string | null; file: FileRef }[] {
+    const fields = this.vault.data.listFields(BOOK_ENTITY)
+    const autor = fields.find((f) => f.key === 'autor')?.id ?? ''
+    const archivo = this.fieldIds().archivo
+    return this.vault.data.query(BOOK_ENTITY, { filters: [] }).flatMap((r) => {
+      const file = (r.values[archivo] as FileRef[] | undefined)?.[0]
+      const author = r.values[autor]
+      return file
+        ? [{ id: r.id, title: r.title, author: typeof author === 'string' ? author : null, file }]
+        : []
+    })
+  }
+
+  /** Libros de los que aún no se ha sacado el texto, y los que no están en este equipo. */
+  textStatus(): { missing: { fileId: string; name: string; size: number }[]; away: number } {
+    const store = this.vault.data.files
+    const all = this.shelf().filter((b) => !store.exists(b.file.id, 'text'))
+    const here = all.filter((b) => store.exists(b.file.id))
+    return {
+      missing: here.map((b) => ({ fileId: b.file.id, name: b.file.name, size: b.file.size })),
+      away: all.length - here.length,
+    }
+  }
+
+  /** Guarda el texto de un libro, comprimido y cifrado. Vacío si no se ha podido leer. */
+  saveText(fileId: string, sections: BookSection[]): void {
+    if (!this.shelf().some((b) => b.file.id === fileId)) throw new AppError('INVALID_INPUT')
+    const tidy = sections.map(([i, label, text]): BookSection => [i, label, tidyText(text)])
+    this.vault.data.files.saveText(fileId, deflateSync(JSON.stringify(tidy)))
+  }
+
+  /** Busca en todos los libros. De uno en uno, sin parar lo demás. */
+  async searchAll(query: string): Promise<LibraryResult[]> {
+    const out: LibraryResult[] = []
+    const store = this.vault.data.files
+    for (const b of this.shelf()) {
+      if (!store.exists(b.file.id, 'text')) continue
+      let sections: BookSection[]
+      try {
+        sections = JSON.parse(
+          inflateSync(store.read(b.file.id, 'text')).toString(),
+        ) as BookSection[]
+      } catch {
+        // Un texto dañado se rehace la próxima vez.
+        store.removeText(b.file.id)
+        continue
+      }
+      const { hits, total } = searchSections(sections, query)
+      if (total)
+        out.push({
+          recordId: b.id,
+          title: b.title,
+          author: b.author,
+          pdf: bookFormat(b.file.name) === 'pdf',
+          hits,
+          total,
+        })
+      await new Promise((r) => setTimeout(r))
+      if (this.vault.status().state !== 'unlocked') return []
+    }
+    return out.sort((a, b) => b.total - a.total)
+  }
+
+  // --- Curiosidades (D-148) ---------------------------------------------------------------
+
+  curiosities(): ReadingCuriosities {
+    const tz = this.zone()
+    const rows = this.db
+      .prepare(
+        `SELECT record_id AS id, started_at AS at, seconds, pages,
+           MAX(to_fraction - from_fraction, 0) AS advanced FROM reading_sessions`,
+      )
+      .all() as { id: string; at: string; seconds: number; pages: number; advanced: number }[]
+    const hours = Array.from({ length: 24 }, () => 0)
+    const weekdays = Array.from({ length: 7 }, () => 0)
+    const hourOf = new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      hourCycle: 'h23',
+      timeZone: tz,
+    })
+    let longest = 0
+    let seconds = 0
+    let pages = 0
+    for (const r of rows) {
+      const h = Number(hourOf.format(new Date(r.at)))
+      if (h >= 0 && h < 24) hours[h]! += r.seconds
+      const day = localDateOf(r.at, tz)
+      // Lunes, 0.
+      weekdays[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7]! += r.seconds
+      longest = Math.max(longest, r.seconds)
+      seconds += r.seconds
+      pages += r.pages
+    }
+    const s = this.stats()
+    const titles = new Map(this.shelf().map((b) => [b.id, b.title]))
+    const progress = new Map(this.allProgress().map((p) => [p.recordId, p.fraction]))
+    const last = [...new Set(s.days.filter((d) => d.seconds > 0).map((d) => d.day))]
+    const recent = s.days.slice(-30).reduce((n, d) => n + d.seconds, 0) / 30
+    return {
+      hours,
+      weekdays,
+      longest,
+      totalSeconds: seconds,
+      totalPages: pages,
+      // Con menos de media hora no hay ritmo fiable.
+      pagesPerHour: seconds >= 1800 && pages > 0 ? Math.round(pages / (seconds / 3600)) : null,
+      readingDays: last.length,
+      bestStreak: s.bestStreak,
+      perDay: Math.round(recent),
+      books: s.books
+        .flatMap((b) => {
+          const fraction = progress.get(b.recordId) ?? 0
+          const title = titles.get(b.recordId)
+          if (!title || !b.fractionPerHour || fraction >= FINISHED_FRACTION) return []
+          const left = ((1 - fraction) / b.fractionPerHour) * 3600
+          return [
+            { title, left: Math.round(left), days: recent >= 60 ? Math.ceil(left / recent) : null },
+          ]
+        })
+        .sort((a, b) => a.left - b.left)
+        .slice(0, 5),
+    }
   }
 
   // --- Ratos de lectura ----------------------------------------------------------------

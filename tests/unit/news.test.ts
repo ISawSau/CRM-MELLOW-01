@@ -268,14 +268,11 @@ describe('servicio de noticias', () => {
 
 // Una sola `\\p{…}` en el motor y la app de Android no arranca: su Node no trae ICU.
 it('el motor no usa propiedades Unicode en las expresiones regulares', () => {
-  const bad = globSync('src/{main,shared,mobile}/**/*.ts')
-    // Solo lo usa la interfaz.
-    .filter((f) => !f.endsWith('text-search.ts'))
-    .filter((f) =>
-      readFileSync(f, 'utf8')
-        .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
-        .includes('\\p{'),
-    )
+  const bad = globSync('src/{main,shared,mobile}/**/*.ts').filter((f) =>
+    readFileSync(f, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+      .includes('\\p{'),
+  )
   expect(bad).toEqual([])
 })
 

@@ -167,6 +167,16 @@ export class FinanceService {
     }
   }
 
+  /** Lo ingresado, gastado y apartado entre dos días (para el resumen de la semana). */
+  between(
+    from: string,
+    to: string,
+  ): { income: number; expense: number; saved: number; missingRates: boolean } {
+    const rows = this.rows('WHERE date >= ? AND date <= ?', from, to)
+    const { income, expense, saved } = sumMonth(monthOf(from), rows)
+    return { income, expense, saved, missingRates: rows.some((r) => r.base === null) }
+  }
+
   private put(m: Movement): void {
     const at = this.now().toISOString()
     this.db

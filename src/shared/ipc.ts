@@ -32,6 +32,8 @@ import {
   type ImportPreview,
   type SubscriptionList,
 } from './finance'
+import type { LibraryResult } from './library-search'
+import type { WeekSummary } from './week'
 import { marketSettingsSchema, type Markets, type MarketSettings } from './markets'
 import { newsSettingsSchema, type AuthorInfo, type NewsList, type NewsSettings } from './news'
 import {
@@ -42,6 +44,7 @@ import {
   type BookProgress,
   type ReaderPrefs,
   type ReadingGoal,
+  type ReadingCuriosities,
   type ReadingStats,
 } from './books'
 
@@ -374,6 +377,22 @@ export const ipcSchemas = {
     rate: z.number().min(0.5).max(2.5).default(1),
   }),
   'books:stopSpeaking': z.void(),
+  'books:textStatus': z.void(),
+  'books:saveText': z.object({
+    fileId: z.string().regex(/^[a-f0-9]{64}$/),
+    sections: z
+      .array(
+        z.tuple([
+          z.number().int().min(0),
+          z.string().max(1000).nullable(),
+          z.string().max(20_000_000),
+        ]),
+      )
+      .max(20_000),
+  }),
+  'books:searchAll': z.object({ query: z.string().trim().min(2).max(200) }),
+  'books:curiosities': z.void(),
+  'week:summary': z.void(),
   'news:list': z.void(),
   'news:refresh': z.object({ force: z.boolean() }),
   'news:setSettings': newsSettingsSchema,
@@ -540,6 +559,12 @@ export interface IpcOutputs {
   /** dicha, cortada o que no hay voz (sin motor de voz instalado). */
   'books:speak': 'done' | 'stopped' | 'none'
   'books:stopSpeaking': void
+  /** Libros sin preparar para buscar, y cuántos no están en este equipo. */
+  'books:textStatus': { missing: { fileId: string; name: string; size: number }[]; away: number }
+  'books:saveText': void
+  'books:searchAll': LibraryResult[]
+  'books:curiosities': ReadingCuriosities
+  'week:summary': WeekSummary
   'news:list': NewsList
   'news:refresh': void
   'news:setSettings': NewsSettings

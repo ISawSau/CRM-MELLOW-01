@@ -173,7 +173,16 @@ let saving: Promise<unknown> = Promise.resolve()
  * pasar página (o desliza), en el centro para ver u ocultar los controles; en el ordenador,
  * también con las flechas. Guarda por dónde vas y el rato de lectura.
  */
-export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => void }) {
+export function Reader({
+  book,
+  onClose,
+  find,
+}: {
+  book: ReaderBook
+  onClose: () => void
+  /** Desde «Buscar en todos tus libros» (D-147): ir a este resultado. */
+  find?: { query: string; section: number; nth: number } | undefined
+}) {
   const qc = useQueryClient()
   const toast = useToast()
   const readerUrl = useReaderUrl()
@@ -194,10 +203,18 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastLoc = useRef<FrameLocation | null>(null)
   const [search, setSearch] = useState<SearchState>(NO_SEARCH)
+  const searchId = useRef(0)
   const [note, setNote] = useState<{ text: string; href: string } | null>(null)
   /** De dónde se ha saltado (índice, enlace, búsqueda, barra), para volver (D-137). */
   const [jumps, setJumps] = useState<FrameLocation[]>([])
   const turned = useRef(0)
+  /**
+   * Abierto para mirar un resultado: no se mueve la página por la que ibas hasta que se nota
+   * que te has quedado leyendo (unas páginas).
+   */
+  const peek = useRef(find ? 0 : null)
+  /** Resultado al que hay que ir en cuanto la búsqueda lo encuentre. */
+  const wanted = useRef(find ?? null)
   const [speaking, setSpeaking] = useState<null | 'on' | 'pause'>(null)
   const speaker = useRef<Speaker | null>(null)
   const rate = useRef(prefs.voiceRate)
@@ -206,8 +223,9 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
   const [start, setStart] = useState<BookProgress | null | undefined>(undefined)
 
   const saveProgress = useCallback(
-    (l: FrameLocation) =>
-      (saving = call('books:setProgress', {
+    (l: FrameLocation) => {
+      if (peek.current !== null) return
+      saving = call('books:setProgress', {
         recordId: book.id,
         location: l.cfi,
         fraction: l.fraction,
@@ -216,7 +234,8 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
         chapter: l.chapter?.slice(0, 300) ?? null,
       })
         .then(() => qc.invalidateQueries({ queryKey: ['books', 'progress'] }))
-        .catch(() => {})),
+        .catch(() => {})
+    },
     [book.id, qc],
   )
 
@@ -224,7 +243,9 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
   useEffect(() => {
     let closed = false
     void saving
-      .then(() => call('books:open', { recordId: book.id }))
+      .then(() =>
+        peek.current !== null ? book.progress : call('books:open', { recordId: book.id }),
+      )
       .then(
         (p) => !closed && setStart(p),
         () => !closed && setStart(book.progress),
@@ -365,10 +386,15 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
     onOpened: ({ toc: items, sectionFractions }) => {
       setToc(items)
       setTicks(sectionFractions)
+      if (wanted.current) runSearch(wanted.current.query)
     },
     onRelocate: (l) => {
       setLoc(l)
       lastLoc.current = l
+      if (peek.current !== null && !wanted.current && ++peek.current > 5) {
+        peek.current = null
+        void call('books:open', { recordId: book.id }).catch(() => {})
+      }
       tracker.current?.moved(l.fraction)
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => {
@@ -397,12 +423,21 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
       tracker.current?.touch()
       setNote(n)
     },
-    onFound: (r) =>
+    onFound: (r) => {
+      const w = wanted.current
+      if (w && r.id === searchId.current) {
+        const here = r.items.filter((m) => m.section === w.section)
+        // El suyo o, si no se encuentra, el primero de su capítulo.
+        const m = here[w.nth] ?? here[0]
+        if (m || r.done) wanted.current = null
+        if (m) pane.current?.goToMatch(m)
+      }
       setSearch((st) =>
         st.id === r.id
           ? { ...st, items: [...st.items, ...r.items], progress: r.progress, done: r.done }
           : st,
-      ),
+      )
+    },
     onSpeech: ({ text, lang }) => {
       tracker.current?.touch()
       if (text === null) {
@@ -427,8 +462,8 @@ export function Reader({ book, onClose }: { book: ReaderBook; onClose: () => voi
     },
   }
 
-  const runSearch = (query: string) => {
-    const id = search.id + 1
+  function runSearch(query: string) {
+    const id = ++searchId.current
     setSearch({ id, query, items: [], progress: 0, done: !query.trim() })
     pane.current?.search(id, query)
   }

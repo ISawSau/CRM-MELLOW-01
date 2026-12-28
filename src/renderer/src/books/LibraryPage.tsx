@@ -14,6 +14,8 @@ import { durationLabel, percentLabel } from './format'
 import { useBookProgress, useBooksEvents, useReaderUrl, useReadingStats } from './hooks'
 import { addBooks, bookFieldIds, bookFile } from './import'
 import { ReadingGoalEditor } from './ReadingStats'
+import { Curiosities } from './Curiosities'
+import { LibrarySearch } from './LibrarySearch'
 import { Reader } from './Reader'
 import { SHELF_SORTS, shelfFilter, shelfSort, type ShelfBook, type ShelfSort } from './shelf'
 
@@ -152,6 +154,8 @@ export function LibraryPage({
   const [sort, setSort] = useState<ShelfSort>('reciente')
   const [tag, setTag] = useState<string | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<'buscar' | 'curiosidades' | null>(null)
+  const [find, setFind] = useState<{ query: string; section: number; nth: number }>()
 
   const f = useMemo(() => bookFieldIds(fields.data ?? []), [fields.data])
   const books = useMemo(() => {
@@ -246,7 +250,29 @@ export function LibraryPage({
   )
 
   const reader = reading && (
-    <Reader key={reading.id} book={reading} onClose={() => setReading(null)} />
+    <Reader
+      key={reading.id}
+      book={reading}
+      find={find}
+      onClose={() => {
+        setReading(null)
+        // Al cerrar un resultado se vuelve a la búsqueda.
+        setFind(undefined)
+      }}
+    />
+  )
+  const search = dialog === 'buscar' && readerUrl.data && (
+    <LibrarySearch
+      readerUrl={readerUrl.data}
+      hidden={!!reading}
+      onOpen={(id, f) => {
+        const b = books.find((x) => x.id === id)
+        if (!b) return
+        setFind({ query: f.query, section: f.hit.section, nth: f.hit.nth })
+        setReading(b)
+      }}
+      onClose={() => setDialog(null)}
+    />
   )
 
   if (tab === 'lista')
@@ -287,6 +313,17 @@ export function LibraryPage({
             >
               {adding ? t('Añadiendo «{name}»…', { name: adding }) : t('+ Añadir libros')}
             </button>
+            {books.length > 0 && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setDialog('buscar')}
+                disabled={!readerUrl.data}
+                data-testid="library-find-open"
+              >
+                {t('Buscar dentro')}
+              </button>
+            )}
           </div>
         </div>
 
@@ -408,7 +445,19 @@ export function LibraryPage({
             ))}
           </ul>
         )}
+        {books.length > 0 && (
+          <button
+            type="button"
+            className="btn-link library-curious"
+            onClick={() => setDialog('curiosidades')}
+            data-testid="curiosities-open"
+          >
+            {t('curiosidades')}
+          </button>
+        )}
       </div>
+      {search}
+      {dialog === 'curiosidades' && <Curiosities onClose={() => setDialog(null)} />}
       {openRecordId && fields.data && (
         <RecordPanel
           id={openRecordId}

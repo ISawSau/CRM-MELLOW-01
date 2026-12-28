@@ -953,3 +953,125 @@
   border-color: var(--accent);
   color: var(--accent-text);
 }
+
+/* --- Buscar en todos los libros y curiosidades (D-147, D-148) --- */
+
+.library-hits {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.library-hits summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.library-hits summary .faint {
+  margin-left: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.library-curious {
+  justify-self: start;
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.curious-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.curious-bars {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.curious-bars figcaption {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.curious-plot,
+.curious-labels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.curious-plot {
+  height: 64px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.curious-col {
+  display: flex;
+  align-items: flex-end;
+}
+
+.curious-bar {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+
+.curious-labels {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* --- Resumen de la semana (D-149) --- */
+
+.week-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.week-facts dt {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.week-facts dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.week-facts strong {
+  font-size: var(--text-lg);
+}
+
+.week-facts .faint {
+  font-size: var(--text-sm);
+}
+
+.week-next {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-next li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+/* La barra de avance, fácil de coger con el dedo. */
+@media (pointer: coarse) {
+  .reader-slider {
+    height: 32px;
+  }
+}

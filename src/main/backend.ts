@@ -10,6 +10,7 @@ import type { Platform } from './platform'
 import { SyncService } from './sync/sync-service'
 import { isVaultFolder } from './vault/vault-file'
 import { VaultService } from './vault/vault-service'
+import { WeekService } from './week-service'
 import { MarketService } from './markets/market-service'
 import { NewsService } from './news/news-service'
 import { FinanceService } from './finance/finance-service'
@@ -116,6 +117,7 @@ export function createBackend(o: BackendOptions): Backend {
     onChange: () => emit('finance:changed', null),
     ecbUrl: urls.ecb !== undefined ? urls.ecb : platform.isPackaged() ? undefined : null,
   })
+  const week = new WeekService(vault, books, finance, news)
   const sync = new SyncService(vault, {
     hostname: o.hostname,
     ...(o.maxAutoDownloadBytes ? { maxAutoDownloadBytes: o.maxAutoDownloadBytes } : {}),
@@ -155,6 +157,7 @@ export function createBackend(o: BackendOptions): Backend {
     () => news.watch(),
     (date) => news.talksOn(date),
     () => finance.renewals(),
+    () => week.ready(),
   )
   const updates: UpdateService = new UpdateService(vault, {
     current: () => platform.version(),
@@ -196,6 +199,7 @@ export function createBackend(o: BackendOptions): Backend {
     finance,
     news,
     markets,
+    week,
     readerUrl: o.readerUrl,
     lockWithSync,
     platform,

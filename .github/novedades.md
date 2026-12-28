@@ -1,3 +1,10 @@
+## Novedades de la 0.28.0 · Busca en todos tus libros
+
+- **Buscar dentro:** en la Biblioteca, busca una palabra o frase en todos tus libros a la vez y ve directo a la página. La primera vez los prepara; luego es al momento. Mirar un resultado no mueve la página por la que ibas.
+- **Tu semana:** el domingo y el lunes, Inicio resume lo que has leído, lo que has gastado, tus tareas, los peligros de la semana en las noticias y lo que viene. Con un aviso el domingo por la tarde, que se puede apagar en Ajustes.
+- **Curiosidades:** un enlace pequeño al final de la Biblioteca con tu hora de leer, tu ritmo y lo que te queda de cada libro.
+- **En el móvil,** la barra de avance del libro es más fácil de coger con el dedo.
+
 ## Novedades de la 0.27.0 · Dinero y mercados
 
 - **Sube el extracto de tu banco:** en Finanzas, elige el CSV y la app reconoce los movimientos, propone la categoría y te avisa de lo que ya tenías. Tú eliges qué se añade.

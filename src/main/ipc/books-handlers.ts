@@ -26,5 +26,9 @@ export function createBooksHandlers(
     'books:readingMode': ({ on, volumeKeys }) => platform.readingMode?.({ on, volumeKeys }),
     'books:speak': (o) => platform.speak?.(o) ?? Promise.resolve('none' as const),
     'books:stopSpeaking': () => platform.stopSpeaking?.(),
+    'books:textStatus': () => books.textStatus(),
+    'books:saveText': ({ fileId, sections }) => books.saveText(fileId, sections),
+    'books:searchAll': ({ query }) => books.searchAll(query),
+    'books:curiosities': () => books.curiosities(),
   }
 }

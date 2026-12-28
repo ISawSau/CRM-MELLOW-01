@@ -1,4 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { todayIn } from '@shared/data/dates'
+import { weekToShow } from '@shared/week'
+import { WeekCard } from './WeekCard'
 import { NewsCard } from '../news/NewsCard'
 import { FinanceCard } from '../finance/FinanceCard'
 import { ReadingCard } from '../books/ReadingStats'
@@ -6,7 +9,7 @@ import { useState } from 'react'
 import { parseFieldConfig, type FieldDef } from '@shared/data/fields'
 import type { RecordRow } from '@shared/data/records'
 import { useFields, useRecords } from '../data/hooks'
-import { useNav, useProfile } from '../data/nav'
+import { useNav, useProfile, useTimeZone } from '../data/nav'
 import { DEFAULT_HOME_LAYOUT, HOME_CARD_LABELS, HOME_CARDS, type HomeCard } from '@shared/home'
 import { call, IpcCallError } from '../lib/ipc'
 import { useToast } from '../ui/Toast'
@@ -111,6 +114,8 @@ function NotesCard({ onNavigate }: { onNavigate: (section: string) => void }) {
 
 function HomeCardView({ id, onNavigate }: { id: HomeCard; onNavigate: (s: string) => void }) {
   switch (id) {
+    case 'semana':
+      return <WeekCard />
     case 'lectura':
       return <ReadingCard onNavigate={onNavigate} />
     case 'tareas':
@@ -134,6 +139,7 @@ export function Home({ onNavigate }: { onNavigate: (section: string) => void }) 
     queryFn: () => call('home:layout'),
   })
   const [editing, setEditing] = useState(false)
+  const weekend = weekToShow(todayIn(useTimeZone())).fresh
   const name = profile.data?.name.trim()
   const photo = profile.data?.photo
   const cards = layoutQ.data?.cards ?? DEFAULT_HOME_LAYOUT.cards
@@ -202,9 +208,15 @@ export function Home({ onNavigate }: { onNavigate: (section: string) => void }) 
       )}
       <div className="home-grid">
         {cards.map((id, i) => {
+          // El resumen de la semana solo sale el domingo y el lunes.
+          if (id === 'semana' && !editing && !weekend) return null
           const label = t(HOME_CARD_LABELS[id])
           return (
-            <div key={id} className="home-item-cell" data-wide={id === 'lectura' || undefined}>
+            <div
+              key={id}
+              className="home-item-cell"
+              data-wide={id === 'lectura' || id === 'semana' || undefined}
+            >
               {editing && (
                 <div className="home-item-tools" role="group" aria-label={label}>
                   <span className="faint">{label}</span>

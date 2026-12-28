@@ -1,9 +1,10 @@
 import { z } from 'zod'
 
 /** Inicio (SPEC §7.1): qué tarjetas se ven y en qué orden. */
-export const HOME_CARDS = ['lectura', 'noticias', 'tareas', 'finanzas', 'notas'] as const
+export const HOME_CARDS = ['semana', 'lectura', 'noticias', 'tareas', 'finanzas', 'notas'] as const
 export type HomeCard = (typeof HOME_CARDS)[number]
 export const HOME_CARD_LABELS: Record<HomeCard, string> = {
+  semana: 'Tu semana (domingos y lunes)',
   lectura: 'Lectura (el libro que estás leyendo y tu racha)',
   noticias: 'Lo más importante de las noticias de hoy',
   tareas: 'Tareas de hoy y atrasadas',
