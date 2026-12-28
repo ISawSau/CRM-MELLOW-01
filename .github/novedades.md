@@ -1,3 +1,9 @@
+## Novedades de la 0.24.1 · Avisos de peligro
+
+- **Aviso cuando sale una noticia en rojo,** por ejemplo «La Reserva Federal baja los tipos de interés». La app mira cada 10 minutos mientras está abierta (también minimizada) y desbloqueada.
+- Si varios medios cuentan lo mismo, avisa una sola vez.
+- **Se apaga** en Ajustes → Avisos.
+
 ## Novedades de la 0.24.0 · Mellow Reader
 
 - **La app ahora se llama Mellow Reader.** Se actualiza encima de la que tienes y tus datos no cambian de sitio. La carpeta de Google Drive conserva su nombre: no la renombres.

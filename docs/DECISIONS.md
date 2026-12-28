@@ -1414,3 +1414,13 @@ Lo elige el usuario: ya no es un CRM.
 
 - **Cambia lo que se ve:** ventana, menú, accesos directos, nombre en Android, textos y nombre de los instaladores (`Mellow-Reader-…`). Las versiones ya instaladas encuentran la nueva porque buscan el archivo por su final, no por el nombre.
 - **No cambia lo interno:** `cc.yellowmellow.crm`, el paquete `crm-mellow` y su comando, la carpeta de configuración `CRM-Mellow`, el formato de la bóveda, las claves derivadas, la carpeta de Drive («CRM Mellow · …») y el repositorio. Cambiarlo instalaría una segunda app o dejaría de encontrar los datos.
+
+### D-141 · Aviso cuando sale una noticia de peligro (v0.24.1)
+
+Lo pide el usuario: un aviso del sistema con el titular cuando salga algo en rojo, que se pueda apagar.
+
+- **Cada 10 minutos,** con la app abierta y la bóveda desbloqueada, y solo si el aviso está encendido. Los titulares se guardan en la base cifrada, así que con la bóveda bloqueada no se mira nada.
+- **En segundo plano solo bancos centrales y prensa:** los artículos de opinión no son noticia y sus canales son los que más pesan.
+- **Sin repetir:** solo noticias de las últimas 24 horas que no se conocían, y el mismo motivo contado por varios medios avisa una vez cada 12 horas. La nota oficial avisa siempre. Si salen varias a la vez, van en un solo aviso.
+- **Lo que solo se comenta no avisa,** igual que no se pinta en rojo.
+- **El titular sale en el aviso:** es público. La regla de D-107 (nada del usuario fuera de la bóveda) sigue igual.

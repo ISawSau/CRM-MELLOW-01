@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { t } from './i18n'
 
 /**
  * Noticias de bolsa, oro y bancos centrales (fase 18 bis, SPEC §7.6, D-139). Se leen de los
@@ -149,7 +150,7 @@ const TOPICS: readonly [NewsTopic, RegExp][] = [
   ],
   [
     'estado',
-    /\b(deuda|deficit|superavit|el tesoro|bonos?|bund|letras del tesoro|treasur(y|ies)|bonds?|debt|impuestos?|tax(es|ation)?|fiscal\w*|arancel\w*|tariffs?|presupuest\w+|gasto publico|government spending|subsid\w+|subvenci\w+|rescates? (bancari\w+|publico)|bailouts?|expropia\w+|nacionaliz\w+|price (caps?|controls?)|control de precios|corralito|capital controls)\b/,
+    /\b(deuda|deficit|superavit|el tesoro|bonos?|bund|letras del tesoro|treasur(y|ies)|bonds?|debt|impuestos?|tax(es|ation)?|fiscal\w*|arancel\w*|tariffs?|presupuest\w+|gasto publico|government spending|subsid\w+|subvenci\w+|rescates? (bancari\w+|publico)|bailouts?|expropia\w*|nacionaliz\w+|price (caps?|controls?)|control de precios|corralito|capital controls)\b/,
   ],
   [
     'materias',
@@ -173,7 +174,12 @@ const OFFICIAL_NOISE = /\b(schedule|dates for|exchange of letters|appoint\w*)\b/
 export function newsTopic(title: string, official = false): NewsTopic | null {
   const p = plain(title)
   if (official) return OFFICIAL.test(p) && !OFFICIAL_NOISE.test(p) ? 'tipos' : null
-  return TOPICS.find(([, re]) => re.test(p))?.[0] ?? null
+  const topic = TOPICS.find(([, re]) => re.test(p))?.[0]
+  if (topic) return topic
+  // «Suiza baja los tipos», «limita los precios de la luz»: sin más pistas, pero importan.
+  const danger = RULES.find((r) => r.level === 'peligro' && r.re.test(p))
+  if (!danger) return null
+  return danger.rates ? (/\btipos\b/.test(p) ? 'tipos' : null) : 'estado'
 }
 
 const DOWN =
@@ -216,7 +222,7 @@ const RULES: readonly Rule[] = [
   {
     id: 'propiedad',
     level: 'peligro',
-    re: /\b(expropia\w+|nationali[sz]\w+|nacionaliz(a|ar|acion|aciones|ara)|corralito|controles? de capital(es)?|capital controls|confisca\w+)\b/,
+    re: /\b(expropia\w*|nationali[sz]\w+|nacionaliz(a|ar|acion|aciones|ara)|corralito|controles? de capital(es)?|capital controls|confisca\w*)\b/,
   },
   {
     id: 'rescates',
@@ -358,4 +364,16 @@ export function needsStatement(source: string, title: string): boolean {
     (source === 'fed' && /issues FOMC statement/i.test(title)) ||
     (source === 'bce' && /^monetary policy decisions/i.test(title.trim()))
   )
+}
+
+/** El titular, o qué se ha decidido si es la nota de un banco central (su título no lo dice). */
+export function newsHeadline(n: Pick<NewsItem, 'source' | 'title' | 'decision'>): string {
+  const bank = NEWS_SOURCES.find((s) => s.id === n.source)?.bank
+  if (!n.decision || !bank) return n.title
+  const b = { bank: t(bank) }
+  return n.decision === 'baja'
+    ? t('{bank} baja los tipos de interés', b)
+    : n.decision === 'sube'
+      ? t('{bank} sube los tipos de interés', b)
+      : t('{bank} mantiene los tipos de interés', b)
 }

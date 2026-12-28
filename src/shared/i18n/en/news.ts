@@ -68,4 +68,8 @@ export const news: Record<string, string> = {
   'Más sitio para el mercado y menos dinero creado.':
     'More room for the market and less money created.',
   'Los tipos se quedan como están.': 'Rates stay as they are.',
+  'Noticias: peligro': 'News: danger',
+  '(y {n} más)': '(and {n} more)',
+  'Avisar cuando salga una noticia de peligro (en rojo)':
+    'Notify me when a danger story comes out (in red)',
 }

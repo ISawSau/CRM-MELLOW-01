@@ -23,6 +23,7 @@ import { newThemeFrom, ThemeEditor } from '../theme/ThemeEditor'
 import { ThemeShare } from '../theme/ThemeShare'
 import { LanguageSwitch } from '../ui/LanguageSwitch'
 import { t, tn } from '@shared/i18n'
+import type { NotifySettings } from '@shared/notify'
 
 const AUTO_LOCK_OPTIONS = [5, 10, 15, 30, 60, 120]
 /** Móvil (D-130): minutos que sigue abierta tras salir de la app; 0, al momento. */
@@ -350,14 +351,14 @@ function NotifyBlock() {
   const qc = useQueryClient()
   const key = ['data', 'notify']
   const settings = useQuery({ queryKey: key, queryFn: () => call('notify:settings') })
-  const save = useAction(async (tasks: boolean) => {
-    qc.setQueryData(key, await call('notify:setSettings', { ...settings.data!, tasks }))
+  const save = useAction(async (patch: Partial<NotifySettings>) => {
+    qc.setQueryData(key, await call('notify:setSettings', { ...settings.data!, ...patch }))
   })
   return (
     <Block
       title={t('Avisos')}
       desc={t(
-        'Con la app abierta y la bóveda desbloqueada (también minimizada). El aviso solo dice cuántas tareas hay, nunca sus nombres: el sistema guarda los avisos fuera de la bóveda.',
+        'Con la app abierta y la bóveda desbloqueada (también minimizada). De las tareas solo se dice cuántas hay, nunca sus nombres: el sistema guarda los avisos fuera de la bóveda.',
       )}
     >
       {settings.data && (
@@ -366,9 +367,20 @@ function NotifyBlock() {
             type="checkbox"
             data-testid="notify-tasks"
             checked={settings.data.tasks}
-            onChange={(e) => void save.run(e.target.checked)}
+            onChange={(e) => void save.run({ tasks: e.target.checked })}
           />
           <span>{t('Recordar una vez al día las tareas para hoy o atrasadas')}</span>
+        </label>
+      )}
+      {settings.data && (
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="notify-news"
+            checked={settings.data.news}
+            onChange={(e) => void save.run({ news: e.target.checked })}
+          />
+          <span>{t('Avisar cuando salga una noticia de peligro (en rojo)')}</span>
         </label>
       )}
       {save.error && <Alert>{save.error.message}</Alert>}

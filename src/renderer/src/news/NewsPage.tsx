@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { intlLocale, t } from '@shared/i18n'
 import {
+  newsHeadline,
   NEWS_LEVELS,
   NEWS_REASONS,
   NEWS_SOURCES,
@@ -29,21 +30,9 @@ const TOPIC_LABELS: Record<NewsTopic, string> = {
 }
 const SOURCES = new Map(NEWS_SOURCES.map((s) => [s.id, s]))
 
-/** La nota oficial no dice en el titular qué han decidido: se dice aquí. */
-function headline(n: NewsRow): string {
-  const bank = SOURCES.get(n.source)?.bank
-  if (!n.decision || !bank) return n.title
-  const b = { bank: t(bank) }
-  return n.decision === 'baja'
-    ? t('{bank} baja los tipos de interés', b)
-    : n.decision === 'sube'
-      ? t('{bank} sube los tipos de interés', b)
-      : t('{bank} mantiene los tipos de interés', b)
-}
-
 function Item({ n, zone }: { n: NewsRow; zone: string }) {
   const s = SOURCES.get(n.source)!
-  const title = headline(n)
+  const title = newsHeadline(n)
   const time = new Intl.DateTimeFormat(intlLocale(), {
     hour: '2-digit',
     minute: '2-digit',

@@ -87,6 +87,7 @@ export function createBackend(o: BackendOptions): Backend {
           } catch {
             // Un aviso nunca debe romper la app.
           }
+          void notifier.checkNews().catch(() => {})
         }, 5_000).unref?.()
       } else {
         notifier.stop()
@@ -134,7 +135,13 @@ export function createBackend(o: BackendOptions): Backend {
     },
     onChange: (status) => emit('sync:changed', status),
   })
-  const notifier: Notifier = new Notifier(vault, platform, () => finance.pending())
+  const notifier: Notifier = new Notifier(
+    vault,
+    platform,
+    () => finance.pending(),
+    undefined,
+    () => news.watch(),
+  )
   const updates: UpdateService = new UpdateService(vault, {
     current: () => platform.version(),
     onChange: () => emit('updates:changed', null),
