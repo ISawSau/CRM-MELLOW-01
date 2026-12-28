@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.24 · 28 de diciembre de 2026
+Versión 0.25 · 28 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -222,7 +222,7 @@ Tabla genérica de vínculos (campo de relación, id de origen, id de destino, p
 
 - Pantalla de contraseña con una animación ASCII a la derecha (gravedad como en yellowmellow.cc, el ojo o la cerradura; elegible en Ajustes, D-096). Por defecto, una distinta cada vez; en el móvil va encima del formulario y se oculta con el teclado abierto (D-119).
 - **Perfil:** un bloque de Ajustes con nombre, foto, moneda y zona horaria. La foto se reduce a 256 px y va dentro de la base de datos cifrada; la zona horaria decide qué es «hoy».
-- **Inicio:** cuatro tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Tareas de hoy y atrasadas, Este mes (finanzas) y Notas recientes y fijadas.
+- **Inicio:** cinco tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Lo importante de hoy (noticias), Tareas de hoy y atrasadas, Este mes (finanzas) y Notas recientes y fijadas.
 - **Barra lateral:** Inicio y Biblioteca; Tareas, Notas, Contactos, Finanzas y Noticias; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
 
 ### 7.2 Biblioteca y lector (fase 15)
@@ -296,7 +296,15 @@ Reglas comunes:
 - **Marcas según la escuela austriaca** en Economía y Política: peligro (rojo: bajan los tipos, se crea dinero, controles de precios, expropiaciones, rescates), atención (ámbar: suben los tipos, inflación, deuda, impuestos, aranceles, decretos, subvenciones, regulación, salario mínimo, recesión), buena señal (verde) e informativa. Se explica el motivo en una frase.
 - **Reglas a la vista, no una IA:** se mira el titular. En las decisiones de la Fed y el BCE se abre la nota oficial. Lo que solo se comenta («podría bajar») no llega a rojo.
 - **Fuentes:** canales públicos sin clave (RSS, Atom y Open Library para los libros). Cada una se puede apagar. No se envía nada del usuario.
-- Se guardan el titular y el enlace, nunca el artículo, que se abre en el navegador. Se borran a los 60 días (180 los de la escuela austriaca) y no se sincronizan.
+- Se guardan el titular y el enlace, nunca el artículo, que se abre en el navegador. Se borran a los 30 días (se elige de 7 a 180) y no se sincronizan.
+- **A tu manera (D-143):**
+  - **Guardadas:** con la estrella y una nota; no caducan y sí se sincronizan.
+  - **Cambiar una marca:** la de una noticia o la de todas las que digan unas palabras. Cuenta también para los avisos.
+  - **Temas que sigo:** unas palabras y sale toda su historia (hasta un año), de cualquier medio, aunque no encaje en ninguna pestaña.
+  - **La misma historia en varios medios** sale una vez y se despliega para comparar titulares.
+  - **Autores:** una ficha con lo que tienes en la biblioteca, sus libros (Open Library) y dónde se le nombra. Se pueden añadir autores.
+  - **Charlas:** se apuntan en Tareas con su fecha, con un aviso el día antes.
+  - **Inicio:** tarjeta con lo importante de las últimas 24 horas, primero lo rojo.
 - **Aviso del sistema** cuando sale algo en rojo (D-141): con la app abierta y la bóveda desbloqueada se mira cada 10 minutos. Un hecho contado por varios medios avisa una vez. Se apaga en Ajustes → Avisos.
 - Informa; no recomienda comprar ni vender, ni a quién votar.
 

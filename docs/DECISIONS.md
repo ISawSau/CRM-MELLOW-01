@@ -1438,3 +1438,21 @@ El usuario pide movimientos políticos que puedan afectar a la economía (Catalu
 - **Charlas en Barcelona:** no hay una fuente automática. La agenda cultural de la Generalitat (datos abiertos) solo tenía 3 conferencias en Barcelona para todo 2027, ninguna de economía, y el RSS de eventos del Juan de Mariana está vacío. Se señalan las que anuncian los institutos y se dejan los enlaces a las agendas.
 - **Menos datos:** cada canal se pide con su `ETag` y, si no ha cambiado, no se baja otra vez. En segundo plano solo se miran los bancos centrales, Investing.com, Expansión y Ara.
 - **Fuera:** Hoppe, Property and Freedom Society y Stephan Kinsella, cuyos canales pesan de 1 a 16 MB. La red del entorno de desarrollo bloquea La Vanguardia, Europa Press, El Confidencial, Politico, BBC y DW, así que no se han podido probar.
+
+### D-143 · Noticias a tu manera (v0.26.0)
+
+De la lista de ideas, el usuario elige corregir marcas, guardar noticias, seguir temas, comparar medios, fichas de autor, el resumen de la mañana y apuntar charlas. Pide además que los titulares caduquen a los 30 días y poder elegirlo.
+
+- **Guardadas en su propia tabla (`saved_news`):** `news_items` no se sincroniza y caduca; lo que guarda el usuario es suyo y sí viaja.
+- **Marcas por palabras,** no por regla: «tope a los alquileres → informativa» se entiende y se deshace sin sorpresas. La app propone las palabras que hicieron saltar la regla. Las notas de la Fed y el BCE se titulan todas igual, así que esas solo se cambian una a una.
+- **Temas seguidos hasta un año,** aunque lo demás caduque antes: si no, no habría historia que ver.
+- **Agrupar historias** es prudente: titulares de medios distintos, de menos de dos días y con casi todas las palabras en común. Mejor dejar dos sueltas que juntar dos cosas distintas.
+- **El resumen de la mañana es una tarjeta de Inicio,** no otro aviso: los avisos quedan para lo rojo.
+- **Fecha de las charlas a mano:** los canales no la traen y el titular casi nunca.
+
+### D-144 · Repaso automático del aspecto (v0.26.0)
+
+El usuario pide comprobar varias veces la interfaz en el ordenador y en su móvil (Google Pixel 9).
+
+- `tests/e2e/aspecto.spec.ts` recorre todas las pantallas a 960×600 (la ventana más pequeña), 1280×820 y 1920×1080; `tests/e2e-mobile/pixel9.spec.ts`, las del móvil a 412×923 con densidad 2,625. Buscan lo que se sale, se pisa, se corta o es demasiado pequeño para el dedo, con noticias falsas y largas (`tests/support/fake-news.ts`).
+- Encontraron y se arreglaron: «Nueva colección» se salía en ventanas pequeñas, enlaces con otra letra, botones partidos en dos líneas, los meses de la gráfica ilegibles en el móvil y el texto antiguo de la bienvenida.

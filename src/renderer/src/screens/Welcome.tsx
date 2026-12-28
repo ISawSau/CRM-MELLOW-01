@@ -16,7 +16,7 @@ export function Welcome({ onCreate, onClone }: { onCreate: () => void; onClone: 
   return (
     <Gate step={t('01 · empezar')} wide>
       <h1 className="title-hero">
-        {t('Todo tu trabajo,')}
+        {t('Tus libros y tu día a día,')}
         <br />
         <span className="shift">{t('en una carpeta.')}</span>
       </h1>

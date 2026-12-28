@@ -135,6 +135,7 @@ a {
     background var(--dur) var(--ease),
     color var(--dur) var(--ease),
     border-color var(--dur) var(--ease);
+  white-space: nowrap;
 }
 
 .btn:hover:not(:disabled) {
@@ -170,6 +171,8 @@ a {
   min-height: 0;
   background: none;
   color: var(--text-muted);
+  font-family: inherit;
+  font-size: inherit;
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
