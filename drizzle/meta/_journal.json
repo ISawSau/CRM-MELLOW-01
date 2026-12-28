@@ -85,6 +85,13 @@
       "when": 1798408736703,
       "tag": "0011_finanzas",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798415328417,
+      "tag": "0012_noticias",
+      "breakpoints": true
     }
   ]
 }

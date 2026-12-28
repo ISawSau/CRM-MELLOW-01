@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala todo lo necesario para desarrollar y probar CRM Mellow en Arch Linux.
+# Instala todo lo necesario para desarrollar y probar Mellow Reader en Arch Linux.
 #
 # Uso, desde la carpeta del repositorio:
 #     bash scripts/instalar-arch.sh
@@ -100,5 +100,5 @@ Comandos útiles (desde esta carpeta):
   npm run dist:linux    generar el paquete pacman y el AppImage en release/
 
 Para instalar el paquete generado:
-  sudo pacman -U release/CRM-Mellow-*-linux-x64.pacman
+  sudo pacman -U release/Mellow-Reader-*-linux-x64.pacman
 FIN

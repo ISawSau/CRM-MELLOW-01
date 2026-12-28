@@ -59,7 +59,7 @@ const PAGE = (
 <title>${esc(title)}</title><body style="font-family:sans-serif;background:#0d0908;color:#fdf6ee;display:grid;place-items:center;min-height:100vh;margin:0;padding:0 16px">
 <div style="max-width:420px"><h1 style="font-size:20px">${esc(title)}</h1><p>${esc(text)}</p>${
   back
-    ? `<p><a href="${esc(back)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#f2a65a;color:#0d0908;font-weight:600;text-decoration:none">${esc(t('Volver a CRM Mellow'))}</a></p>`
+    ? `<p><a href="${esc(back)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#f2a65a;color:#0d0908;font-weight:600;text-decoration:none">${esc(t('Volver a Mellow Reader'))}</a></p>`
     : ''
 }</div></body></html>`
 
@@ -74,7 +74,7 @@ export function asGoogleError(e: unknown): AppError {
   const offline =
     typeof code === 'string' && OFFLINE_CODES.has(code)
       ? t(
-          'No se ha podido llegar a Google. Comprueba la conexión a internet y que CRM Mellow tiene permiso para usar la red (en GrapheneOS: Ajustes → Apps → CRM Mellow → Permisos → Red).',
+          'No se ha podido llegar a Google. Comprueba la conexión a internet y que Mellow Reader tiene permiso para usar la red (en GrapheneOS: Ajustes → Apps → Mellow Reader → Permisos → Red).',
         )
       : ''
   return new AppError(
@@ -372,10 +372,10 @@ async function login(
         ok
           ? PAGE(
               t('Conectado'),
-              t('Vuelve a CRM Mellow para terminar. Ya puedes cerrar esta pestaña.'),
+              t('Vuelve a Mellow Reader para terminar. Ya puedes cerrar esta pestaña.'),
               back,
             )
-          : PAGE(t('No se ha conectado'), t('Vuelve a CRM Mellow e inténtalo de nuevo.'), back),
+          : PAGE(t('No se ha conectado'), t('Vuelve a Mellow Reader e inténtalo de nuevo.'), back),
       )
     })
     server.on('error', (e) => finish(asGoogleError(e)))

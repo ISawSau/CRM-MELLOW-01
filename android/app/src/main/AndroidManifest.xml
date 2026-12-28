@@ -48,7 +48,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- «Volver a CRM Mellow» desde la página del navegador tras iniciar sesión en
+            <!-- «Volver a Mellow Reader» desde la página del navegador tras iniciar sesión en
                  Google (D-118). Solo trae la app al frente: no lleva datos. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

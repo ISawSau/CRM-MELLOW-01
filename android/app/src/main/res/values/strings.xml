@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CRM Mellow</string>
+    <string name="app_name">Mellow Reader</string>
     <string name="loading">Abriendo…</string>
     <string name="notify_channel">Avisos</string>
     <string name="start_failed">No se ha podido arrancar la app. Ciérrala y vuelve a abrirla.</string>

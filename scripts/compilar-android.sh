@@ -10,7 +10,7 @@
 # contraseñas) están definidas; si no, con la clave de depuración.
 #
 # Uso: bash scripts/compilar-android.sh [release|debug]
-# Resultado: release/CRM-Mellow-<versión>-android-arm64.apk (y -x86_64 para el emulador).
+# Resultado: release/Mellow-Reader-<versión>-android-arm64.apk (y -x86_64 para el emulador).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -100,6 +100,6 @@ if [ "$TIPO" = release ]; then TAREA=assembleRelease; else TAREA=assembleDebug; 
 mkdir -p release
 for ABI in arm64-v8a x86_64; do
   NOMBRE=$([ "$ABI" = arm64-v8a ] && echo arm64 || echo x86_64)
-  cp "android/app/build/outputs/apk/$TIPO/app-$ABI-$TIPO.apk" "release/CRM-Mellow-$VERSION-android-$NOMBRE.apk"
+  cp "android/app/build/outputs/apk/$TIPO/app-$ABI-$TIPO.apk" "release/Mellow-Reader-$VERSION-android-$NOMBRE.apk"
 done
 ls -la release/*.apk

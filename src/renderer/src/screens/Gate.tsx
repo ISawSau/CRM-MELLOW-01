@@ -23,7 +23,7 @@ export function Gate({
       <header className="gate-top">
         <span className="brand">
           <BrandEye />
-          CRM Mellow
+          Mellow Reader
         </span>
         <span className="gate-top-right">
           <span>{step}</span>

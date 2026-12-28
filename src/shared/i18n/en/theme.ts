@@ -116,8 +116,8 @@ export const theme: Record<string, string> = {
   Estilo: 'Style',
   'Borde en degradado (acento → numeración)': 'Gradient border (accent → numbering)',
   'Opacidad de los paneles': 'Panel opacity',
-  'Se aplica la próxima vez que abras la app. En Hyprland el desenfoque lo pone el compositor (regla «blur» para la ventana de CRM Mellow); en Windows 11 se usa el efecto acrílico; en otros sistemas se ve el escritorio sin desenfocar.':
-    'Takes effect the next time you open the app. On Hyprland the blur comes from the compositor (a “blur” rule for the CRM Mellow window); on Windows 11 the acrylic effect is used; on other systems the desktop shows through without blur.',
+  'Se aplica la próxima vez que abras la app. En Hyprland el desenfoque lo pone el compositor (regla «blur» para la ventana de Mellow Reader); en Windows 11 se usa el efecto acrílico; en otros sistemas se ve el escritorio sin desenfocar.':
+    'Takes effect the next time you open the app. On Hyprland the blur comes from the compositor (a “blur” rule for the Mellow Reader window); on Windows 11 the acrylic effect is used; on other systems the desktop shows through without blur.',
   'Con una imagen o un vídeo de fondo (abajo) se ve detrás de los paneles; si no, un degradado con los colores del tema.':
     'With a background image or video (below) it shows behind the panels; otherwise, a gradient in the theme colours.',
   Disposición: 'Layout',

@@ -190,7 +190,7 @@ function StyleEditor({
       {value.transparency === 'ventana' && (
         <p className="hint">
           {t(
-            'Se aplica la próxima vez que abras la app. En Hyprland el desenfoque lo pone el compositor (regla «blur» para la ventana de CRM Mellow); en Windows 11 se usa el efecto acrílico; en otros sistemas se ve el escritorio sin desenfocar.',
+            'Se aplica la próxima vez que abras la app. En Hyprland el desenfoque lo pone el compositor (regla «blur» para la ventana de Mellow Reader); en Windows 11 se usa el efecto acrílico; en otros sistemas se ve el escritorio sin desenfocar.',
           )}
         </p>
       )}

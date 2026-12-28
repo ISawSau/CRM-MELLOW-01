@@ -1,4 +1,5 @@
 import { useNarrow } from '../lib/use-narrow'
+import { NewsPage } from '../news/NewsPage'
 import { FinancePage } from '../finance/FinancePage'
 import { ResumeReading } from '../books/current'
 import { LibraryPage } from '../books/LibraryPage'
@@ -250,6 +251,8 @@ function ShellInner({ status }: { status: VaultStatus }) {
             />
           ) : current.id === 'finanzas' ? (
             <FinancePage />
+          ) : current.id === 'noticias' ? (
+            <NewsPage />
           ) : current.id === 'papelera' ? (
             <TrashPage />
           ) : current.id === 'ajustes' ? (

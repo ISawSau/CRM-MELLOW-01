@@ -112,6 +112,9 @@ export const IPC_CHANNELS = [
   'books:readingMode',
   'books:speak',
   'books:stopSpeaking',
+  'news:list',
+  'news:refresh',
+  'news:setSettings',
   'finance:summary',
   'finance:month',
   'finance:save',
@@ -133,4 +136,5 @@ export const IPC_EVENTS = [
   'google:changed',
   'books:changed',
   'finance:changed',
+  'news:changed',
 ] as const

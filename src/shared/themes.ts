@@ -431,7 +431,7 @@ export function importTheme(
 /** Instrucciones para pedir un tema a cualquier IA y pegarlo después en «Importar». */
 export function aiThemePrompt(example: Theme, wish: string): string {
   return [
-    t('Crea un tema de colores para mi app de escritorio CRM Mellow.'),
+    t('Crea un tema de colores para mi app de escritorio Mellow Reader.'),
     wish.trim() ? t('Lo que quiero: {wish}', { wish: wish.trim() }) : '',
     t('Responde SOLO con un JSON con exactamente esta estructura (mismas claves):'),
     exportTheme(example),

@@ -1,7 +1,7 @@
 {
   "name": "crm-mellow",
   "productName": "CRM-Mellow",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Lector, notas, tareas y finanzas personales, local-first",
   "author": "yellowmellow",
   "license": "MIT",

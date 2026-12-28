@@ -2,7 +2,7 @@
 # Prueba el APK en el emulador de Android (CI, D-101): lo instala, lo abre con la autoprueba
 # del motor y comprueba en el registro que el motor funciona y que la interfaz ha cargado.
 # Deja el registro completo en registro-android/ (el CI lo guarda si algo falla).
-# Uso: bash scripts/probar-android-emulador.sh release/CRM-Mellow-<versión>-android-x86_64.apk
+# Uso: bash scripts/probar-android-emulador.sh release/Mellow-Reader-<versión>-android-x86_64.apk
 set -u
 # Sin «set -e»: si adb falla a mitad (la app se cae), el diagnóstico tiene que salir igual.
 APK=$1
@@ -124,7 +124,7 @@ if ! grep -q "interfaz conectada" "$LOG"; then
   adb logcat -d -s CRM-Mellow-Anterior || true
 fi
 echo "--- Registro de la app (pid ${PID:-ninguno}) ---"
-grep -E "CRM-Mellow|CRM Mellow|AndroidRuntime|DEBUG|libc|chromium" "$LOG" | tail -150 || true
+grep -E "CRM-Mellow|Mellow Reader|AndroidRuntime|DEBUG|libc|chromium" "$LOG" | tail -150 || true
 echo "--- Cierres ---"
 tail -120 "$OUT/crash.txt" || true
 TOMB=$(adb shell 'ls -t /data/tombstones/ 2>/dev/null | grep -v pb | head -1' | tr -d '\r')

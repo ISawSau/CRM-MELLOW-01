@@ -1,4 +1,4 @@
-# CRM Mellow
+# Mellow Reader
 
 **English** · [Español](README.es.md)
 
@@ -13,6 +13,7 @@ The interface is in Spanish (Spain) and English (UK); you pick the language on t
 - **Book library and reader:** PDF, EPUB, MOBI, AZW3, FB2 and CBZ (DRM-free), stored encrypted and synced to your phone; a full-screen reader built for mobile (tap or swipe, volume keys, themes, reading-friendly fonts up to 400 %, sharper scanned PDFs), your place kept across devices, reading streak and a yearly goal. Ebooks render in an isolated frame that cannot run the book's scripts or reach the app.
 - **Tasks** with a board, lists, calendar, repeats and checklists; rich-text **notes** and **contacts**.
 - **Finances:** income, spending and savings by month, with a monthly reminder, history and ECB exchange rates.
+- **News:** stock market, gold and central banks, with the danger marked following the Austrian school, and why.
 - **Your own collections** with any fields you need, saved views (table, list, kanban, calendar, gallery), filters, formulas, undo and a recycle bin.
 - **Sync between devices** through your own Google Drive or any synced folder: only the changes travel (small encrypted packs), edits made on two devices at once are merged, and it syncs on its own a few seconds after each change. Automatic backups included.
 - **Personalisation:** theme editor, configurable home cards, section icons and mobile bottom bar.
@@ -21,7 +22,7 @@ The interface is in Spanish (Spain) and English (UK); you pick the language on t
 
 - Everything lives in the vault folder you choose. The database is SQLite encrypted with SQLCipher 4; attached files are encrypted with AES-256-GCM. Your password goes through Argon2id and there is a recovery key in case you forget it.
 - Google tokens are stored only inside the encrypted database.
-- No telemetry. The only network requests go to Google (if you connect Drive), the ECB (if you record something in another currency) and, unless you turn it off, a check on this repository's GitHub Releases for a new version.
+- No telemetry. The only network requests go to Google (if you connect Drive), the ECB (if you record something in another currency), the outlets in the News section (if you open it) and, unless you turn it off, a check on this repository's GitHub Releases for a new version.
 - Electron hardening: context isolation, sandbox, no Node in the renderer, strict CSP, external links open in your browser.
 
 ## Install
@@ -30,10 +31,10 @@ Download the file for your system from **[Releases](https://github.com/ISawSau/C
 
 | System | File | How |
 |---|---|---|
-| Windows 10/11 | `CRM-Mellow-<version>-windows-x64-instalador.exe` | Double-click and follow the wizard. It is unsigned (signing costs money), so if Windows SmartScreen appears choose _More info → Run anyway_. |
-| Arch Linux | `CRM-Mellow-<version>-linux-x64.pacman` | `sudo pacman -U CRM-Mellow-<version>-linux-x64.pacman` |
-| Other Linux | `CRM-Mellow-<version>-linux-x86_64.AppImage` | Make it executable and run it. |
-| Android 10+ (arm64) | `CRM-Mellow-<version>-android-arm64.apk` | Open it on the phone and allow installing from your browser. Built with GrapheneOS in mind; Google Play services are not needed. |
+| Windows 10/11 | `Mellow-Reader-<version>-windows-x64-instalador.exe` | Double-click and follow the wizard. It is unsigned (signing costs money), so if Windows SmartScreen appears choose _More info → Run anyway_. |
+| Arch Linux | `Mellow-Reader-<version>-linux-x64.pacman` | `sudo pacman -U Mellow-Reader-<version>-linux-x64.pacman` |
+| Other Linux | `Mellow-Reader-<version>-linux-x86_64.AppImage` | Make it executable and run it. |
+| Android 10+ (arm64) | `Mellow-Reader-<version>-android-arm64.apk` | Open it on the phone and allow installing from your browser. Built with GrapheneOS in mind; Google Play services are not needed. |
 
 `SHA256SUMS.txt` lets you check the downloads. To update, install the new version on top: your data is in the vault, never in the app.
 
@@ -102,4 +103,4 @@ This is a personal tool shared as is. Bug reports and suggestions are welcome in
 
 The font licences are listed in [`build/licencias/`](build/licencias/LEEME.txt).
 
-CRM Mellow is not affiliated with or endorsed by Google.
+Mellow Reader is not affiliated with or endorsed by Google.

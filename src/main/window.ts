@@ -32,7 +32,7 @@ export function createMainWindow({
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: 'CRM Mellow',
+    title: 'Mellow Reader',
     // Mismo fondo que el tema de serie para evitar el destello blanco al abrir.
     ...transparency(transparent),
     autoHideMenuBar: true,

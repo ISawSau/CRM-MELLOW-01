@@ -5,12 +5,12 @@ export const main: Record<string, string> = {
   'El id de cliente de Google no es válido: tiene que terminar en .apps.googleusercontent.com. Cópialo otra vez desde Google Cloud → Credenciales, del cliente de tipo «Aplicación de escritorio».':
     'The Google client ID is not valid: it must end in .apps.googleusercontent.com. Copy it again from Google Cloud → Credentials, from the “Desktop app” client.',
   'No se ha conectado': 'Not connected',
-  'Vuelve a CRM Mellow e inténtalo de nuevo.': 'Go back to CRM Mellow and try again.',
+  'Vuelve a Mellow Reader e inténtalo de nuevo.': 'Go back to Mellow Reader and try again.',
   'Has cancelado la conexión.': 'You cancelled the connection.',
   'Respuesta de Google no válida.': 'Invalid response from Google.',
   Conectado: 'Connected',
-  'Vuelve a CRM Mellow para terminar. Ya puedes cerrar esta pestaña.':
-    'Go back to CRM Mellow to finish. You can now close this tab.',
+  'Vuelve a Mellow Reader para terminar. Ya puedes cerrar esta pestaña.':
+    'Go back to Mellow Reader to finish. You can now close this tab.',
   'Google no ha dado acceso.': 'Google did not grant access.',
   'Google ha retirado el acceso: vuelve a conectar {service} en Ajustes.':
     'Google has revoked access: reconnect {service} in Settings.',
@@ -92,8 +92,8 @@ export const main: Record<string, string> = {
   'Elige una carpeta fuera de la bóveda (y que no la contenga).':
     'Choose a folder outside the vault (and that does not contain it).',
   'Error de sincronización.': 'Sync error.',
-  'El destino tiene un sync.json que no es de CRM Mellow.':
-    'The destination has a sync.json that is not from CRM Mellow.',
+  'El destino tiene un sync.json que no es de Mellow Reader.':
+    'The destination has a sync.json that is not from Mellow Reader.',
   'El destino tiene otra bóveda: elige otra carpeta o desconecta.':
     'The destination has another vault: choose another folder or disconnect.',
   'Falta crm.db en el destino.': 'crm.db is missing from the destination.',

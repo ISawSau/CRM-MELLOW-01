@@ -31,7 +31,7 @@ final class NodeRunner {
 
     private static final String LOADER =
         "try { require(process.argv[1]) } catch (e) {"
-            + " const m = 'CRM Mellow: no se ha podido cargar el motor: ' + (e && e.stack || e) + '\\n';"
+            + " const m = 'Mellow Reader: no se ha podido cargar el motor: ' + (e && e.stack || e) + '\\n';"
             + " try { require('fs').writeSync(2, m) } catch {}"
             + " try { require('fs').writeSync(1, m) } catch {} }";
 

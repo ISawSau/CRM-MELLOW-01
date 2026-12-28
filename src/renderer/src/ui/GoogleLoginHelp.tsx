@@ -45,7 +45,7 @@ export function GoogleLoginHelp() {
         </a>
       )}
       <details>
-        <summary>{t('¿El navegador no vuelve a CRM Mellow?')}</summary>
+        <summary>{t('¿El navegador no vuelve a Mellow Reader?')}</summary>
         <p className="muted">
           {t(
             'Al terminar en Google, el navegador va a una dirección que empieza por http://127.0.0.1 (puede que diga que no se puede abrir la página). Cópiala entera de la barra de direcciones y pégala aquí.',

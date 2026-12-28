@@ -1,6 +1,6 @@
-# App personal: lector, día a día y finanzas
+# Mellow Reader: lector, día a día y finanzas
 
-App personal (un solo usuario) de escritorio y Android para leer (biblioteca y lector), tareas, notas, contactos y finanzas. Hasta la 0.20 era un CRM de media buying; esa parte se quitó en la 0.21 (D-136). Local-first, 100 % gratuita, funciona igual en Windows y Linux, y guarda todos los datos en una única carpeta portable ("bóveda").
+App personal (un solo usuario) de escritorio y Android para leer (biblioteca y lector), tareas, notas, contactos, finanzas y noticias económicas. Hasta la 0.20 era un CRM de media buying; esa parte se quitó en la 0.21 (D-136). Local-first, 100 % gratuita, funciona igual en Windows y Linux, y guarda todos los datos en una única carpeta portable ("bóveda").
 
 La especificación completa está en `docs/SPEC.md`. Léela antes de cualquier tarea y respétala. Si algo de lo que te pido la contradice, avísame antes de hacerlo.
 

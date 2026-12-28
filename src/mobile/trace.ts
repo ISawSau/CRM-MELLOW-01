@@ -11,7 +11,7 @@ const i = process.argv.indexOf('--data')
 const file = i >= 0 && process.argv[i + 1] ? join(process.argv[i + 1]!, 'arranque.txt') : null
 
 export function trace(message: string): void {
-  const line = `CRM Mellow: ${message}\n`
+  const line = `Mellow Reader: ${message}\n`
   try {
     writeSync(1, line)
   } catch {

@@ -133,7 +133,7 @@ jobs:
           fi
           echo "nueva=true" >> "$GITHUB_OUTPUT"
           if [ "$draft" = "none" ]; then
-            gh release create "v$v" --draft --target "$GITHUB_SHA" --title "CRM Mellow $v" --notes "En preparación."
+            gh release create "v$v" --draft --target "$GITHUB_SHA" --title "Mellow Reader $v" --notes "En preparación."
           fi
           echo "Se publicará la versión v$v."
 
@@ -264,7 +264,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: CRM-Mellow-windows
+          name: Mellow-Reader-windows
           path: release/*.exe
           retention-days: 1
           compression-level: 0
@@ -274,7 +274,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: CRM-Mellow-linux
+          name: Mellow-Reader-linux
           path: |
             release/*.pacman
             release/*.AppImage
@@ -366,7 +366,7 @@ jobs:
           disable-animations: true
           disk-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/probar-android-emulador.sh release/CRM-Mellow-*-android-x86_64.apk
+          script: bash scripts/probar-android-emulador.sh release/Mellow-Reader-*-android-x86_64.apk
 
       - name: Registro del emulador
         if: failure()
@@ -386,7 +386,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: CRM-Mellow-android
+          name: Mellow-Reader-android
           path: release/*-android-arm64.apk
           retention-days: 1
           compression-level: 0

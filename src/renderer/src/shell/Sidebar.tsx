@@ -85,7 +85,7 @@ export function Sidebar({
       <div className="sidebar-head">
         <span className="brand">
           <BrandEye />
-          <span className="sidebar-brand-text">CRM Mellow</span>
+          <span className="sidebar-brand-text">Mellow Reader</span>
         </span>
         <button
           type="button"

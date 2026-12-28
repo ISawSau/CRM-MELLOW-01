@@ -266,7 +266,7 @@ export class DriveRemote implements Remote {
   }
 
   /**
-   * Carpetas de bóvedas de CRM Mellow en la raíz de Drive («CRM Mellow · <id>»). Con
+   * Carpetas de bóvedas de Mellow Reader en la raíz de Drive («CRM Mellow · <id>»). Con
    * `drive.file` solo aparecen las que creó la propia app (desde cualquier equipo).
    */
   static async vaultFolders(

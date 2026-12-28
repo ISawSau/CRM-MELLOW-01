@@ -103,8 +103,8 @@ export const shell: Record<string, string> = {
   'Antes de actualizar la app': 'Before updating the app',
   'No se pudo completar.': "Couldn't complete.",
   'Entra en': 'Go to',
-  'con tu cuenta de Google y crea un proyecto (gratis), por ejemplo «CRM Mellow».':
-    'with your Google account and create a project (free), for example “CRM Mellow”.',
+  'con tu cuenta de Google y crea un proyecto (gratis), por ejemplo «Mellow Reader».':
+    'with your Google account and create a project (free), for example “Mellow Reader”.',
   En: 'In',
   'APIs y servicios → Biblioteca': 'APIs & Services → Library',
   ', busca y activa': ', search for and enable',
@@ -213,8 +213,8 @@ export const shell: Record<string, string> = {
   'Se ve a la derecha al desbloquear la bóveda y reacciona a lo que escribes.':
     'It appears on the right when you unlock the vault and reacts as you type.',
   // Aviso de versión nueva (D-114)
-  'Hay una versión nueva de CRM Mellow: {latest} (tienes la {current}).':
-    'A new version of CRM Mellow is available: {latest} (you have {current}).',
+  'Hay una versión nueva de Mellow Reader: {latest} (tienes la {current}).':
+    'A new version of Mellow Reader is available: {latest} (you have {current}).',
   Descargar: 'Download',
   'Ahora no': 'Not now',
   Actualizaciones: 'Updates',

@@ -14,7 +14,7 @@ test.afterAll(async () => {
 test('arranca y muestra la interfaz desde app://crm', async () => {
   await expect(ctx.page.getByTestId('welcome-create')).toBeVisible()
   expect(ctx.page.url()).toBe('app://crm/index.html')
-  expect(await ctx.page.title()).toBe('CRM Mellow')
+  expect(await ctx.page.title()).toBe('Mellow Reader')
   // La interfaz arranca en español de España (también en Linux).
   expect(await ctx.page.evaluate(() => navigator.language)).toMatch(/^es(-ES)?$/)
 })
