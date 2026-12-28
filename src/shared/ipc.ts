@@ -28,7 +28,11 @@ import {
   type FinanceSummary,
   type MonthDetail,
   type Movement,
+  subscriptionSchema,
+  type ImportPreview,
+  type SubscriptionList,
 } from './finance'
+import { marketSettingsSchema, type Markets, type MarketSettings } from './markets'
 import { newsSettingsSchema, type AuthorInfo, type NewsList, type NewsSettings } from './news'
 import {
   bookProgressSchema,
@@ -394,6 +398,28 @@ export const ipcSchemas = {
   'finance:setSettings': financeSettingsSchema,
   'finance:refreshRates': z.void(),
   'finance:exportCsv': z.void(),
+  'finance:subscriptions': z.void(),
+  'finance:saveSubscription': subscriptionSchema,
+  'finance:removeSubscription': z.object({ id: subscriptionSchema.shape.id }),
+  'finance:previewImport': z.object({
+    rows: z
+      .array(
+        z.object({
+          date: movementSchema.shape.date,
+          concept: z.string().max(200),
+          amount: z.number().int().min(-100_000_000_000).max(100_000_000_000),
+          currency: movementSchema.shape.currency.nullable(),
+        }),
+      )
+      .max(5000),
+    scope: z.enum(SCOPES),
+  }),
+  'finance:importMovements': z.object({ movements: z.array(movementSchema).max(5000) }),
+  'markets:list': z.void(),
+  'markets:refresh': z.object({ force: z.boolean() }),
+  'markets:refreshInflation': z.void(),
+  'markets:setSettings': marketSettingsSchema,
+  'markets:coins': z.void(),
 } as const
 
 export interface IpcOutputs {
@@ -533,6 +559,17 @@ export interface IpcOutputs {
   /** Ha llegado algún tipo de cambio que faltaba. */
   'finance:refreshRates': boolean
   'finance:exportCsv': string | null
+  'finance:subscriptions': SubscriptionList
+  'finance:saveSubscription': void
+  'finance:removeSubscription': void
+  'finance:previewImport': ImportPreview[]
+  /** Cuántos se han guardado. */
+  'finance:importMovements': number
+  'markets:list': Markets
+  'markets:refresh': void
+  'markets:refreshInflation': boolean
+  'markets:setSettings': MarketSettings
+  'markets:coins': { id: string; name: string }[]
 }
 
 export type IpcChannel = keyof typeof ipcSchemas
@@ -555,5 +592,7 @@ export interface IpcEvents {
   'finance:changed': null
   /** Hay noticias nuevas o han cambiado sus ajustes. */
   'news:changed': null
+  /** Han llegado precios o datos oficiales. */
+  'markets:changed': null
 }
 export type IpcEvent = keyof IpcEvents

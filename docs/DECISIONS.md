@@ -1456,3 +1456,21 @@ El usuario pide comprobar varias veces la interfaz en el ordenador y en su móvi
 
 - `tests/e2e/aspecto.spec.ts` recorre todas las pantallas a 960×600 (la ventana más pequeña), 1280×820 y 1920×1080; `tests/e2e-mobile/pixel9.spec.ts`, las del móvil a 412×923 con densidad 2,625. Buscan lo que se sale, se pisa, se corta o es demasiado pequeño para el dedo, con noticias falsas y largas (`tests/support/fake-news.ts`).
 - Encontraron y se arreglaron: «Nueva colección» se salía en ventanas pequeñas, enlaces con otra letra, botones partidos en dos líneas, los meses de la gráfica ilegibles en el móvil y el texto antiguo de la bienvenida.
+
+### D-145 · Extractos del banco y suscripciones (v0.27.0)
+
+- **CSV de cualquier banco sin una lista de bancos:** se deduce el separador, dónde empieza la tabla y qué es cada columna, por su nombre (español, catalán e inglés) y por lo que contiene. Día o mes primero lo decide cualquier fecha con un número mayor que 12. Si falla, se cambian las columnas a mano. Los extractos de los tests son inventados.
+- **La app propone y el usuario confirma:** nada se añade sin marcarlo.
+- **Sin duplicar:** el id sale del día, importe, moneda, concepto y del número de orden si hay varios iguales, así que el mismo extracto da los mismos ids. Lo que coincide en día e importe con algo apuntado a mano sale sin marcar.
+- **Categorías:** la que más has puesto a ese comercio; si no, unas palabras corrientes. Todo en el equipo.
+- **Solo CSV:** leer Excel pediría una librería grande. Los bancos dejan elegir CSV.
+- **Suscripciones en su propia tabla,** no como «fijos»: no todas son mensuales y tienen aviso. El aviso del sistema no dice cuál (D-107).
+
+### D-146 · Mercados e inflación (v0.27.0)
+
+- **Fuentes comprobadas el 28/12/2026.** La serie del INE `IPC251852` terminó en diciembre de 2025 con el cambio de base; se usa Eurostat (`prc_hicp_minr`, índice 2025 = 100), que además trae la zona euro. FRED y LBMA no responden a la app.
+- **Oro:** gold-api.com, gratis y sin clave, da el precio pero no la historia; el primer año sale de PAX Gold (un token que vale una onza) y desde entonces se guarda el de cada día. **La plata** empieza su gráfica el primer día.
+- **Criptomonedas de Kraken:** más de 400 en euros, sin clave. Solo se bajan las favoritas.
+- **Marcas de la temperatura:** bajar los tipos, peligro; subirlos, atención; inflación por encima del 2 %, atención, y desde el 4 %, peligro.
+- **Poder de compra:** cada mes apartado se compara con los precios del último dato; lo que se saca se descuenta de lo más antiguo. De los meses sin dato no se inventa nada.
+- **`market_data` no se sincroniza:** es público y cada equipo lo baja.

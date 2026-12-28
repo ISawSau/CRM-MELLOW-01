@@ -171,6 +171,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Los avisos, por encima de la barra de abajo. */
+  .toast {
+    right: var(--space-3);
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
   /* Las pestañas que no caben se desplazan a lo ancho, sin barra. */
   .tabs {
     overflow-x: auto;

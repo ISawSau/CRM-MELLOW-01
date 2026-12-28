@@ -12,6 +12,7 @@ body,
 }
 
 body {
+  accent-color: var(--accent);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);

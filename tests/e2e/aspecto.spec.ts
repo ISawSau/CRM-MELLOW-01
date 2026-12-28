@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import type { Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fakeNews } from '../support/fake-news'
+import { FAKE_CSV, fakeNews } from '../support/fake-news'
 import { outside, ugly } from '../support/layout'
 import { collectConsoleErrors, createVaultAndEnter, launchApp } from './app'
 
@@ -27,7 +27,10 @@ test.beforeAll(async () => {
   const news = await fakeNews()
   server = news.server
   parent = mkdtempSync(join(tmpdir(), 'crm-e2e-aspecto-'))
-  ctx = await launchApp([], undefined, { CRM_TEST_NEWS_URL: news.url })
+  ctx = await launchApp([], undefined, {
+    CRM_TEST_NEWS_URL: news.url,
+    CRM_TEST_MARKETS_URL: news.url,
+  })
   page = ctx.page
   errors = collectConsoleErrors(page)
   await createVaultAndEnter(ctx, parent)
@@ -71,6 +74,19 @@ for (const [w, h] of SIZES)
     await page.getByTestId('finance-add').click()
     await at('finanzas-alta')
     await page.getByTestId('movement-form').getByRole('button', { name: 'Cancelar' }).click()
+    await page.getByTestId('finance-import').click()
+    await page.getByTestId('import-file').setInputFiles({
+      name: 'extracto.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(FAKE_CSV),
+    })
+    await expect(page.getByTestId('import-row')).toHaveCount(3)
+    await page.getByTestId('import-columns').click()
+    await at('finanzas-extracto')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('finance-tab-suscripciones').click()
+    await page.getByTestId('sub-add').click()
+    await at('finanzas-suscripcion')
     for (const tab of ['historial', 'ajustes']) {
       await page.getByTestId(`finance-tab-${tab}`).click()
       await at(`finanzas-${tab}`)
@@ -91,6 +107,13 @@ for (const [w, h] of SIZES)
     await at('noticias-autores')
     await page.getByTestId('news-tab-seguidos').click()
     await at('noticias-seguidos')
+    await go('mercados')
+    await expect(page.getByTestId('series-bce')).toContainText('2,25 %', { timeout: 20_000 })
+    await at('mercados')
+    await page.getByTestId('coins-choose').click()
+    await expect(page.getByTestId('coin-ETH')).toBeVisible()
+    await at('mercados-criptos')
+    await page.keyboard.press('Escape')
   })
 
 test('sin errores de consola', () => {

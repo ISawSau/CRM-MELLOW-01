@@ -13,6 +13,7 @@ La interfaz está en español de España y en inglés británico; el idioma se e
 - **Biblioteca y lector de libros:** PDF, EPUB, MOBI, AZW3, FB2 y CBZ (sin DRM), cifrados y sincronizados con el móvil. Lector a pantalla completa pensado para el móvil (toques o deslizar, botones de volumen, temas, letras legibles hasta el 400 %, PDF escaneados más nítidos), vuelves donde lo dejaste en cualquier equipo, racha y objetivo anual. Los ebooks se abren en un marco aislado que no puede ejecutar los scripts del libro ni llegar a la app.
 - **Tareas** con tablero, listas, calendario, repeticiones y listas de comprobación; **notas** con formato y **contactos**.
 - **Finanzas:** ingresos, gastos y ahorro por meses, con un aviso mensual, historial y cambio de moneda del BCE.
+- **Mercados:** oro, plata, tus criptomonedas favoritas y la temperatura de la economía con datos oficiales.
 - **Noticias:** economía, política que la afecta (Cataluña, España, Europa y el mundo) y escuela austriaca, con el peligro marcado y su porqué.
 - **Tus propias colecciones** con los campos que quieras, vistas guardadas (tabla, lista, kanban, calendario y galería), filtros, fórmulas, deshacer y papelera.
 - **Sincronización entre equipos** con tu propio Google Drive o cualquier carpeta sincronizada: solo viajan los cambios (paquetes pequeños y cifrados), lo que cambias en dos equipos a la vez se junta y se sincroniza sola a los pocos segundos de cada cambio. Con copias de seguridad automáticas.
@@ -22,7 +23,7 @@ La interfaz está en español de España y en inglés británico; el idioma se e
 
 - Todo vive en la carpeta de la bóveda que elijas. La base de datos es SQLite cifrada con SQLCipher 4 y los archivos adjuntos van cifrados con AES-256-GCM. La contraseña pasa por Argon2id y hay una clave de recuperación por si la olvidas.
 - Los tokens de Google solo se guardan dentro de la base de datos cifrada.
-- Sin telemetría. Las únicas conexiones son a Google (si conectas Drive), al BCE (si apuntas algo en otra moneda), a los medios de la sección Noticias (si la abres) y, salvo que lo desactives, una consulta a los Releases de GitHub de este repositorio para saber si hay versión nueva.
+- Sin telemetría. Las únicas conexiones son a Google (si conectas Drive), al BCE y Eurostat (otras monedas e inflación), a los medios de Noticias y a las fuentes de Mercados (públicas, sin enviar nada tuyo) y, salvo que lo desactives, una consulta a los Releases de GitHub de este repositorio para saber si hay versión nueva.
 - Electron endurecido: aislamiento de contexto, sandbox, sin Node en la interfaz, CSP estricta y los enlaces externos se abren en tu navegador.
 
 ## Instalar

@@ -22,6 +22,11 @@ export function createFinanceHandlers(
     'finance:settings': () => finance.settings(),
     'finance:setSettings': (s) => finance.setSettings(s),
     'finance:refreshRates': () => finance.refreshRates().catch(() => false),
+    'finance:subscriptions': () => finance.subscriptions(),
+    'finance:saveSubscription': (x) => finance.saveSubscription(x),
+    'finance:removeSubscription': ({ id }) => finance.removeSubscription(id),
+    'finance:previewImport': ({ rows, scope }) => finance.previewImport(rows, scope),
+    'finance:importMovements': ({ movements }) => finance.importMovements(movements),
     // Exportar es una acción explícita: el archivo va donde elija el usuario.
     'finance:exportCsv': async () => {
       const csv = finance.exportCsv()

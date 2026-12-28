@@ -10,6 +10,7 @@ import type { Platform } from './platform'
 import { SyncService } from './sync/sync-service'
 import { isVaultFolder } from './vault/vault-file'
 import { VaultService } from './vault/vault-service'
+import { MarketService } from './markets/market-service'
 import { NewsService } from './news/news-service'
 import { FinanceService } from './finance/finance-service'
 import { BooksService } from './books/books-service'
@@ -25,6 +26,7 @@ export interface BackendOptions {
     google?: string | undefined
     ecb?: string | null | undefined
     news?: string | null | undefined
+    markets?: string | null | undefined
   }
   /**
    * API de la última versión de GitHub (D-114). Sin indicar, la oficial; null la
@@ -101,7 +103,16 @@ export function createBackend(o: BackendOptions): Backend {
     onChange: () => emit('news:changed', null),
     baseUrl: urls.news !== undefined ? urls.news : platform.isPackaged() ? undefined : null,
   })
+  const markets = new MarketService(vault, {
+    onChange: () => {
+      emit('markets:changed', null)
+      // La inflación con la que se mide el ahorro.
+      emit('finance:changed', null)
+    },
+    baseUrl: urls.markets !== undefined ? urls.markets : platform.isPackaged() ? undefined : null,
+  })
   const finance = new FinanceService(vault, {
+    priceIndex: (area) => markets.priceIndex(area),
     onChange: () => emit('finance:changed', null),
     ecbUrl: urls.ecb !== undefined ? urls.ecb : platform.isPackaged() ? undefined : null,
   })
@@ -116,6 +127,7 @@ export function createBackend(o: BackendOptions): Backend {
       emit('books:changed', null)
       emit('finance:changed', null)
       emit('news:changed', null)
+      emit('markets:changed', null)
     },
     // Los libros se bajan siempre, aunque pasen del límite: son para leerlos en el móvil.
     alwaysDownload: () => books.bookFileIds(),
@@ -142,6 +154,7 @@ export function createBackend(o: BackendOptions): Backend {
     undefined,
     () => news.watch(),
     (date) => news.talksOn(date),
+    () => finance.renewals(),
   )
   const updates: UpdateService = new UpdateService(vault, {
     current: () => platform.version(),
@@ -182,6 +195,7 @@ export function createBackend(o: BackendOptions): Backend {
     books,
     finance,
     news,
+    markets,
     readerUrl: o.readerUrl,
     lockWithSync,
     platform,

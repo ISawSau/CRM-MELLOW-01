@@ -19,6 +19,8 @@ export class Notifier {
   private tasksDay: string | null = null
   private monthDay: string | null = null
   private talksDay: string | null = null
+  /** Renovaciones ya avisadas en esta sesión. */
+  private readonly renewed = new Set<string>()
 
   constructor(
     private readonly vault: VaultService,
@@ -30,6 +32,8 @@ export class Notifier {
     private readonly watchNews: () => Promise<string[]> = () => Promise.resolve([]),
     /** Charlas apuntadas para una fecha (D-143). */
     private readonly talksOn: (date: string) => number = () => 0,
+    /** Suscripciones que se renuevan pronto (D-145). */
+    private readonly renewals: () => { id: string; date: string }[] = () => [],
   ) {}
 
   private unlocked(): boolean {
@@ -70,6 +74,22 @@ export class Notifier {
       this.platform.notify(APP, tn(n, 'Mañana tienes {n} charla.', 'Mañana tienes {n} charlas.'))
   }
 
+  /** Suscripciones que se renuevan pronto: una vez por renovación, sin decir cuáles. */
+  checkRenewals(): void {
+    if (!this.unlocked()) return
+    const fresh = this.renewals().filter((r) => !this.renewed.has(`${r.id}|${r.date}`))
+    if (!fresh.length) return
+    for (const r of fresh) this.renewed.add(`${r.id}|${r.date}`)
+    this.platform.notify(
+      APP,
+      tn(
+        fresh.length,
+        '{n} suscripción se renueva pronto. Mírala en Finanzas.',
+        '{n} suscripciones se renuevan pronto. Míralas en Finanzas.',
+      ),
+    )
+  }
+
   /** Noticias marcadas como peligro. Sin este aviso no se mira nada en segundo plano. */
   async checkNews(): Promise<void> {
     if (!this.unlocked() || !this.vault.data.getNotifySettings().news) return
@@ -85,6 +105,7 @@ export class Notifier {
     this.checkTasks()
     this.checkMonth()
     this.checkTalks()
+    this.checkRenewals()
   }
 
   start(): void {

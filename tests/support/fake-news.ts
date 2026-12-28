@@ -1,9 +1,19 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { marketBody } from './fake-markets'
 
 const FED = 'https://www.federalreserve.gov/nota.htm'
 const item = (title: string, link: string, hoursAgo: number) =>
   `<item><title>${title}</title><link>${link}</link><pubDate>${new Date(Date.now() - hoursAgo * 3_600_000).toUTCString()}</pubDate></item>`
+
+/** Extracto de banco inventado, con datos de la cuenta delante. */
+export const FAKE_CSV = `Cuenta;ES00 0000 0000;;
+
+Fecha operación;Fecha valor;Concepto;Importe EUR;Saldo
+03/11/2026;04/11/2026;COMPRA TARJ. 1234 SUPERMERCADO DE NOMBRE BASTANTE LARGO;-45,30;1.000,00
+02/11/2026;02/11/2026;GOOGLE ADS;-150,00;1.045,30
+01/11/2026;01/11/2026;TRANSFERENCIA DE CLIENTE;1.200,00;1.195,30
+`
 
 /** Titulares inventados, largos a propósito, para llenar todas las pestañas de Noticias. */
 const FEEDS: [string, () => string][] = [
@@ -80,6 +90,8 @@ export async function fakeNews(): Promise<{ server: Server; url: string }> {
       )
     if (u === FED)
       return res.end('The Committee decided to lower the target range for the federal funds rate')
+    const market = marketBody(u)
+    if (market !== null) return res.end(market)
     res.end(FEEDS.find(([k]) => u.includes(k))?.[1]() ?? '<rss></rss>')
   })
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))

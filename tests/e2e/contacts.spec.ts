@@ -49,6 +49,7 @@ test('perfil: nombre y zona horaria en Ajustes, y el saludo de Inicio', async ()
     'Contactos',
     'Finanzas',
     'Noticias',
+    'Mercados',
   ])
   await shot('10-inicio')
 })
