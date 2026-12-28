@@ -10,7 +10,7 @@ La interfaz está en español de España y en inglés británico; el idioma se e
 
 ## Qué hace
 
-- **Biblioteca y lector de libros:** PDF, EPUB, MOBI, AZW3, FB2 y CBZ (sin DRM), cifrados y sincronizados con el móvil. Lector a pantalla completa pensado para el móvil (toques o deslizar, botones de volumen, temas, letras legibles hasta el 400 %, PDF escaneados más nítidos), vuelves donde lo dejaste en cualquier equipo, racha y objetivo anual. Los ebooks se abren en un marco aislado que no puede ejecutar los scripts del libro ni llegar a la app.
+- **Biblioteca y lector de libros:** PDF, EPUB, MOBI, AZW3, FB2 y CBZ (sin DRM), cifrados y sincronizados con el móvil. Lector a pantalla completa pensado para el móvil (toques o deslizar, botones de volumen, temas, letras legibles hasta el 400 %, PDF escaneados más nítidos), vuelves donde lo dejaste en cualquier equipo, racha y objetivo anual. Busca en todos los libros a la vez. Los ebooks se abren en un marco aislado que no puede ejecutar los scripts del libro ni llegar a la app.
 - **Tareas** con tablero, listas, calendario, repeticiones y listas de comprobación; **notas** con formato y **contactos**.
 - **Finanzas:** ingresos, gastos y ahorro por meses, con un aviso mensual, historial y cambio de moneda del BCE.
 - **Mercados:** oro, plata, tus criptomonedas favoritas y la temperatura de la economía con datos oficiales.

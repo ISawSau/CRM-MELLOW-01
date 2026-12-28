@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.26 · 28 de diciembre de 2026
+Versión 0.27 · 28 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -77,6 +77,7 @@ MiCRM-Boveda/
   files/            archivos del usuario, nombrados por hash de contenido y cifrados
     ab/abcdef1234...
   thumbs/           miniaturas cifradas
+  text/             texto de los libros para buscar, cifrado (no se sincroniza, D-147)
   backups/          copias locales automáticas (crm.db + vault.json del momento)
   .lock             equipo y hora de apertura, con latido mientras está desbloqueada
 ```
@@ -223,6 +224,7 @@ Tabla genérica de vínculos (campo de relación, id de origen, id de destino, p
 - Pantalla de contraseña con una animación ASCII a la derecha (gravedad como en yellowmellow.cc, el ojo o la cerradura; elegible en Ajustes, D-096). Por defecto, una distinta cada vez; en el móvil va encima del formulario y se oculta con el teclado abierto (D-119).
 - **Perfil:** un bloque de Ajustes con nombre, foto, moneda y zona horaria. La foto se reduce a 256 px y va dentro de la base de datos cifrada; la zona horaria decide qué es «hoy».
 - **Inicio:** cinco tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Lo importante de hoy (noticias), Tareas de hoy y atrasadas, Este mes (finanzas) y Notas recientes y fijadas.
+- **Tu semana (D-149):** el domingo y el lunes, una tarjeta con lo leído, el dinero, las tareas, las noticias en rojo y lo que viene. Aviso el domingo por la tarde, que se puede apagar.
 - **Barra lateral:** Inicio y Biblioteca; Tareas, Notas, Contactos, Finanzas, Noticias y Mercados; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
 
 ### 7.2 Biblioteca y lector (fase 15)
@@ -253,6 +255,8 @@ Para leer libros dentro de la app, sobre todo en el móvil (D-123). Es para leer
   - racha de días, tiempo de hoy, últimos 7 días y objetivo de libros al año;
   - tarjeta «Lectura» en Inicio;
   - al llegar al final, «¿Lo has terminado?» marca el libro como leído.
+- **Buscar en todos los libros (D-147):** «Buscar dentro» encuentra una palabra o frase en toda la biblioteca y abre el libro en ese sitio, sin mover la página por la que se iba. El texto se saca una vez por equipo.
+- **Curiosidades (D-148):** hora y día de leer, ritmo y lo que queda de cada libro, en un enlace pequeño al final de la Biblioteca.
 - **Seguridad:** el ebook se pinta en un marco con otro origen y su propia CSP, sin acceso a la app ni a la red (D-123). Los PDF, con pdf.js, que no ejecuta su JavaScript. En Android la WebView deja cargar esos marcos internos (el del lector y los `blob:` de cada capítulo); cualquier otra navegación se abre fuera o no se carga (D-128).
 
 ### 7.3 Tareas

@@ -10,7 +10,7 @@ The interface is in Spanish (Spain) and English (UK); you pick the language on t
 
 ## What it does
 
-- **Book library and reader:** PDF, EPUB, MOBI, AZW3, FB2 and CBZ (DRM-free), stored encrypted and synced to your phone; a full-screen reader built for mobile (tap or swipe, volume keys, themes, reading-friendly fonts up to 400 %, sharper scanned PDFs), your place kept across devices, reading streak and a yearly goal. Ebooks render in an isolated frame that cannot run the book's scripts or reach the app.
+- **Book library and reader:** PDF, EPUB, MOBI, AZW3, FB2 and CBZ (DRM-free), stored encrypted and synced to your phone; a full-screen reader built for mobile (tap or swipe, volume keys, themes, reading-friendly fonts up to 400 %, sharper scanned PDFs), your place kept across devices, reading streak and a yearly goal. Search all your books at once. Ebooks render in an isolated frame that cannot run the book's scripts or reach the app.
 - **Tasks** with a board, lists, calendar, repeats and checklists; rich-text **notes** and **contacts**.
 - **Finances:** income, spending and savings by month, with a monthly reminder, history and ECB exchange rates.
 - **Markets:** gold, silver, your favourite cryptocurrencies and the temperature of the economy with official data.
