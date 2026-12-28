@@ -254,8 +254,8 @@ export const shell: Record<string, string> = {
   Personal: 'Personal',
   Negocio: 'Business',
   Avisos: 'Notifications',
-  'Con la app abierta y la bóveda desbloqueada (también minimizada). El aviso solo dice cuántas tareas hay, nunca sus nombres: el sistema guarda los avisos fuera de la bóveda.':
-    'While the app is open and the vault unlocked (also when minimised). The notification only says how many tasks there are, never their names: the system keeps notifications outside the vault.',
+  'Con la app abierta y la bóveda desbloqueada (también minimizada). De las tareas solo se dice cuántas hay, nunca sus nombres: el sistema guarda los avisos fuera de la bóveda.':
+    'While the app is open and the vault unlocked (also when minimised). For tasks it only says how many there are, never their names: the system keeps notifications outside the vault.',
   'Recordar una vez al día las tareas para hoy o atrasadas':
     'Remind me once a day about tasks due today or overdue',
 }

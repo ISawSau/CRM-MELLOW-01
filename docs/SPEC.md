@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.22 · 27 de diciembre de 2026
+Versión 0.23 · 28 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -291,6 +291,7 @@ Titulares de bolsa, oro y plata, bancos centrales, inflación, deuda y materias 
 - **Reglas a la vista, no una IA:** se mira el titular. En las decisiones de la Fed y el BCE se abre la nota oficial para saber si suben, bajan o mantienen. Lo que solo se comenta («podría bajar») no llega a rojo.
 - **Fuentes:** los canales RSS públicos del BCE, la Fed, el Banco de Inglaterra, Investing.com, Expansión, Instituto Juan de Mariana, The Cobden Centre y AIER, sin claves. Cada una se puede apagar. No se envía nada del usuario.
 - Se guardan el titular y el enlace, nunca el artículo, que se abre en el navegador. Se borran a los 60 días y no se sincronizan.
+- **Aviso del sistema** cuando sale algo en rojo (D-141): con la app abierta y la bóveda desbloqueada se mira cada 10 minutos. Un hecho contado por varios medios avisa una vez. Se apaga en Ajustes → Avisos.
 - Filtros por nivel y por tema. Informa; no recomienda comprar ni vender.
 
 ### 7.7 Ajustes

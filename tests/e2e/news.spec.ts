@@ -76,6 +76,15 @@ test('filtrar por nivel y tema, y apagar un medio', async () => {
   await expect(items).toHaveCount(1)
 })
 
+test('el aviso de peligro se apaga en Ajustes', async () => {
+  await page.getByTestId('nav-ajustes').click()
+  const box = page.getByTestId('notify-news')
+  await expect(box).toBeChecked()
+  await box.click()
+  await expect(box).not.toBeChecked()
+  await expect(page.getByTestId('notify-tasks')).toBeChecked()
+})
+
 test('sin errores de consola ni de la CSP', () => {
   expect(errors).toEqual([])
 })

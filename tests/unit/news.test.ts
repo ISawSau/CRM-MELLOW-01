@@ -9,6 +9,8 @@ import {
   titleDecision,
   type NewsLevel,
 } from '@shared/news'
+import { Notifier } from '../../src/main/notifier'
+import type { Platform } from '../../src/main/platform'
 import { NewsService } from '../../src/main/news/news-service'
 import { feedDate, parseRss } from '../../src/main/news/rss'
 import { VaultService } from '../../src/main/vault/vault-service'
@@ -42,6 +44,7 @@ describe('marcas de las noticias (D-139)', () => {
     ['El Banco de Japón compra deuda: nuevas compras de bonos', 'peligro', 'imprimir'],
     ['El Gobierno aprueba un tope al precio del gas', 'peligro', 'precios'],
     ['El Gobierno limita los precios de los alimentos', 'peligro', 'precios'],
+    ['Argentina expropia una petrolera', 'peligro', 'propiedad'],
     ['Rescate bancario de 5.000 millones', 'peligro', 'rescates'],
     ['El BCE sube los tipos de interés', 'atencion', 'suben-tipos'],
     ['La inflación sube más de lo esperado', 'atencion', 'inflacion', false],
@@ -75,6 +78,10 @@ describe('marcas de las noticias (D-139)', () => {
     expect(newsTopic('El precio del oro sube')).toBe('metales')
     expect(newsTopic('El Ibex sube un 1 %')).toBe('bolsa')
     expect(newsTopic('Buque de guerra avistado frente a Cuba')).toBeNull()
+    // Un peligro no se pierde porque el titular no nombre el tema.
+    expect(newsTopic('El Gobierno limita los precios de la luz')).toBe('estado')
+    expect(newsTopic('Suiza baja los tipos al 0 %')).toBe('tipos')
+    expect(newsTopic('Hotel chain cuts rates for the summer')).toBeNull()
     expect(newsTopic('Goldman ficha a un directivo')).toBeNull()
     expect(newsTopic('Bank of England statement: Persia International Bank Plc', true)).toBeNull()
     expect(newsTopic('Monetary policy decisions', true)).toBe('tipos')
@@ -194,4 +201,111 @@ it('el motor no usa propiedades Unicode en las expresiones regulares', () => {
         .includes('\\p{'),
     )
   expect(bad).toEqual([])
+})
+
+describe('avisos de peligro (D-141)', () => {
+  async function setup() {
+    const vault = new VaultService({ kdf: TEST_KDF })
+    vaults.push(vault)
+    await vault.create(tempDir(), 'Boveda', 'contraseña de prueba')
+    let now = Date.parse('2026-12-27T10:00:00Z')
+    const FED = 'https://www.federalreserve.gov/nota.htm'
+    const feeds = { investing: '', fed: '', aier: '', page: '' }
+    const urls: string[] = []
+    const news = new NewsService(vault, {
+      now: () => new Date(now),
+      http: (input) => {
+        const u = String(input)
+        urls.push(u)
+        return Promise.resolve(
+          new Response(
+            u === FED
+              ? feeds.page
+              : u.includes('news_11')
+                ? feeds.investing
+                : u.includes('press_monetary')
+                  ? feeds.fed
+                  : u.includes('aier')
+                    ? feeds.aier
+                    : '',
+          ),
+        )
+      },
+    })
+    const sent: string[] = []
+    const platform = {
+      notify: (title: string, body: string) => sent.push(`${title} | ${body}`),
+    } as unknown as Platform
+    const notifier = new Notifier(vault, platform, undefined, undefined, () => news.watch())
+    const ago = (h: number) => new Date(now - h * 3_600_000).toUTCString()
+    const press = (title: string, id: string, h: number) =>
+      item(title, `https://es.investing.com/${id}`, ago(h))
+    return {
+      vault,
+      news,
+      notifier,
+      sent,
+      urls,
+      feeds,
+      press,
+      fed: (h: number) => item('Federal Reserve issues FOMC statement', FED, ago(h)),
+      pass: (h: number) => (now += h * 3_600_000),
+    }
+  }
+
+  it('avisa una vez de cada peligro nuevo, y de nada más', async () => {
+    const s = await setup()
+    s.feeds.investing =
+      s.press('El oro sube', 'a', 1) +
+      s.press('El BCE podría bajar los tipos', 'b', 1) +
+      s.press('Rescate bancario de hace días', 'c', 60)
+    await s.notifier.checkNews()
+    expect(s.sent).toEqual([])
+    s.feeds.investing += s.press('El Gobierno limita los precios de la luz', 'd', 0)
+    await s.notifier.checkNews()
+    await s.notifier.checkNews()
+    expect(s.sent).toEqual(['Noticias: peligro | El Gobierno limita los precios de la luz'])
+  })
+
+  it('la decisión oficial manda y los medios que la repiten no vuelven a avisar', async () => {
+    const s = await setup()
+    // La nota aún no se puede leer: no se sabe qué han decidido.
+    s.feeds.fed = s.fed(0)
+    await s.notifier.checkNews()
+    expect(s.sent).toEqual([])
+    s.feeds.page = 'The Committee decided to lower the target range for the federal funds rate'
+    s.feeds.investing = s.press('La Fed recorta los tipos de interés', 'e', 0)
+    await s.notifier.checkNews()
+    expect(s.sent).toEqual(['Noticias: peligro | La Reserva Federal baja los tipos de interés'])
+    s.pass(2)
+    s.feeds.investing += s.press('Wall Street sube tras la bajada de tipos', 'f', 0)
+    await s.notifier.checkNews()
+    expect(s.sent).toHaveLength(1)
+  })
+
+  it('varias a la vez van en un solo aviso', async () => {
+    const s = await setup()
+    s.feeds.investing =
+      s.press('Rescate bancario en Italia', 'g', 1) +
+      s.press('Argentina expropia una petrolera de crudo', 'h', 1)
+    await s.notifier.checkNews()
+    expect(s.sent).toEqual(['Noticias: peligro | Rescate bancario en Italia (y 1 más)'])
+  })
+
+  it('en segundo plano no mira los medios de opinión; apagado o bloqueada, nada', async () => {
+    const s = await setup()
+    await s.notifier.checkNews()
+    expect(s.urls.some((u) => u.includes('press_monetary'))).toBe(true)
+    expect(s.urls.some((u) => u.includes('aier'))).toBe(false)
+    // Y al entrar en la sección se miran todos, sin esperar 20 minutos.
+    await s.news.refresh()
+    expect(s.urls.some((u) => u.includes('aier'))).toBe(true)
+    s.urls.length = 0
+    s.vault.data.setNotifySettings({ ...s.vault.data.getNotifySettings(), news: false })
+    await s.notifier.checkNews()
+    s.vault.data.setNotifySettings({ ...s.vault.data.getNotifySettings(), news: true })
+    s.vault.lock()
+    await s.notifier.checkNews()
+    expect(s.urls).toEqual([])
+  })
 })

@@ -3,6 +3,7 @@ import {
   classify,
   needsStatement,
   NEWS_SOURCES,
+  newsHeadline,
   newsSettingsSchema,
   newsTopic,
   plain,
@@ -28,6 +29,8 @@ const MAX_BYTES = 3_000_000
 /** Sin pulsar «Actualizar», no se vuelve a mirar hasta pasado este rato. */
 const MIN_GAP_MS = 20 * 60_000
 const DAY = 86_400_000
+/** El mismo peligro contado por varios medios avisa una vez en este rato. */
+const SAME_STORY_MS = 12 * 3_600_000
 
 export interface NewsServiceOptions {
   now?: () => Date
@@ -41,7 +44,7 @@ export interface NewsServiceOptions {
 export class NewsService {
   private checkedAt: number | null = null
   private failed: string[] = []
-  private running: Promise<void> | null = null
+  private queue: Promise<unknown> = Promise.resolve()
 
   constructor(
     private readonly vault: VaultService,
@@ -112,10 +115,23 @@ export class NewsService {
   /** Mira las fuentes encendidas. Si una falla, las demás siguen. */
   async refresh(force = false): Promise<void> {
     if (this.o.baseUrl === null) return
-    if (this.running) return this.running
     if (!force && this.checkedAt && this.now().getTime() - this.checkedAt < MIN_GAP_MS) return
-    this.running = this.run().finally(() => (this.running = null))
-    return this.running
+    await this.once(false)
+  }
+
+  /**
+   * Mira en segundo plano y devuelve los titulares de peligro que acaban de salir, para
+   * avisar (D-141). Solo bancos centrales y prensa: los artículos de opinión no son noticia.
+   */
+  async watch(): Promise<string[]> {
+    return this.o.baseUrl === null ? [] : this.once(true)
+  }
+
+  /** De una en una: si ya se está mirando, espera a que acabe. */
+  private once(background: boolean): Promise<string[]> {
+    const next = this.queue.then(() => this.run(background))
+    this.queue = next.catch(() => {})
+    return next
   }
 
   private async get(url: string): Promise<string> {
@@ -163,12 +179,56 @@ export class NewsService {
     return items
   }
 
-  private async run(): Promise<void> {
+  /** Lo marcado como peligro (y no solo comentado) entre estas noticias. */
+  private red(items: NewsItem[]): { item: NewsItem; reason: string }[] {
+    return items.flatMap((item) => {
+      if (!item.decision && !newsTopic(item.title, OFFICIAL.has(item.source))) return []
+      const v = classify(item.title, item.decision)
+      return v.level === 'peligro' ? [{ item, reason: v.reason ?? '' }] : []
+    })
+  }
+
+  /** Peligros de las últimas 24 horas que no se conocían. Se llama antes de guardar. */
+  private alerts(items: NewsItem[]): string[] {
+    const now = this.now().getTime()
+    const known = this.red(
+      this.db
+        .prepare(
+          `SELECT id, source, title, url, published_at AS publishedAt, decision
+           FROM news_items WHERE published_at > ?`,
+        )
+        .all(new Date(now - DAY).toISOString()) as NewsItem[],
+    )
+    const ids = new Set(known.map((k) => k.item.id))
+    const told = new Set(
+      known
+        .filter((k) => Date.parse(k.item.publishedAt) > now - SAME_STORY_MS)
+        .map((k) => k.reason),
+    )
+    const out: string[] = []
+    const fresh = this.red(items)
+      .filter((r) => !ids.has(r.item.id) && Date.parse(r.item.publishedAt) > now - DAY)
+      // La nota oficial antes que lo que cuenten los medios.
+      .sort((a, b) => Number(OFFICIAL.has(b.item.source)) - Number(OFFICIAL.has(a.item.source)))
+    for (const { item, reason } of fresh) {
+      if (!OFFICIAL.has(item.source) && told.has(reason)) continue
+      told.add(reason)
+      out.push(newsHeadline(item))
+    }
+    return [...new Set(out)]
+  }
+
+  private async run(background: boolean): Promise<string[]> {
+    if (this.vault.status().state !== 'unlocked') return []
     const off = new Set(this.settings().off)
-    const sources = NEWS_SOURCES.filter((s) => !off.has(s.id))
+    const sources = NEWS_SOURCES.filter(
+      (s) => !off.has(s.id) && !(background && s.kind === 'austriaca'),
+    )
     const results = await Promise.allSettled(sources.map((s) => this.fetchSource(s)))
     // La bóveda se ha podido bloquear mientras tanto.
-    if (this.vault.status().state !== 'unlocked') return
+    if (this.vault.status().state !== 'unlocked') return []
+    const items = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+    const alerts = this.alerts(items)
     const put = this.db.prepare(
       `INSERT INTO news_items (id, source, title, url, published_at, decision)
        VALUES (@id, @source, @title, @url, @publishedAt, @decision)
@@ -176,13 +236,16 @@ export class NewsService {
          decision = COALESCE(excluded.decision, decision)`,
     )
     this.db.transaction(() => {
-      for (const r of results) if (r.status === 'fulfilled') for (const i of r.value) put.run(i)
+      for (const i of items) put.run(i)
       this.db
         .prepare('DELETE FROM news_items WHERE published_at < ?')
         .run(new Date(this.now().getTime() - KEEP_DAYS * DAY).toISOString())
     })()
-    this.failed = sources.filter((_, i) => results[i]!.status === 'rejected').map((s) => s.name)
-    this.checkedAt = this.now().getTime()
+    if (!background) {
+      this.failed = sources.filter((_, i) => results[i]!.status === 'rejected').map((s) => s.name)
+      this.checkedAt = this.now().getTime()
+    }
     this.o.onChange?.()
+    return alerts
   }
 }
