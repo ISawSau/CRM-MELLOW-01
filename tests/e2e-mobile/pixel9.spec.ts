@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { Server } from 'node:http'
+import { makeEpub, makePdf } from '../support/books'
 import { FAKE_CSV, fakeNews } from '../support/fake-news'
 import { outside, ugly } from '../support/layout'
 
@@ -62,7 +63,11 @@ test.beforeAll(async ({ browser }) => {
   })
   await context.addCookies([{ name: 'crm', value: 'e2e-secreto', url: BASE }])
   page = await context.newPage()
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('console', (m) => {
+    // El libro de prueba es hostil: que el lector (otro origen) bloquee lo suyo es lo que toca.
+    if (/inline event handler/.test(m.text()) && !m.location().url.startsWith(BASE)) return
+    if (m.type() === 'error') errors.push(m.text())
+  })
   page.on('pageerror', (e) => errors.push(e.message))
 })
 
@@ -175,6 +180,40 @@ test('Mercados y elegir criptomonedas (D-146)', async () => {
   await expect(page.getByTestId('market-price')).toHaveCount(4)
   await page.getByTestId('series-eurusd').scrollIntoViewIfNeeded()
   await check('42-mercados-abajo')
+})
+
+test('Biblioteca: buscar en todos los libros y curiosidades (D-147, D-148)', async () => {
+  await openSection('biblioteca')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('add-books').click()
+  await (
+    await chooser
+  ).setFiles([
+    {
+      name: 'un-libro.epub',
+      mimeType: 'application/epub+zip',
+      buffer: makeEpub('Un título de libro bastante largo para probar', 'Autora Inventada'),
+    },
+    { name: 'manual.pdf', mimeType: 'application/pdf', buffer: await makePdf() },
+  ])
+  await expect(page.getByText('2 libros añadidos.')).toBeVisible({ timeout: 60_000 })
+  await page.getByTestId('library-tab-todos').click()
+  await check('50-biblioteca')
+  await page.getByTestId('library-find-open').click()
+  await page.getByTestId('library-find-input').fill('a')
+  await page.getByTestId('library-find-input').fill('capítulo')
+  await expect(page.getByTestId('library-find-hit').first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('library-find-prep')).toHaveCount(0, { timeout: 30_000 })
+  await check('51-buscar-todos')
+  await page.getByTestId('library-find-hit').first().click()
+  await expect(page.getByTestId('reader')).toBeVisible()
+  await page.waitForTimeout(1500)
+  await check('52-resultado')
+  await page.getByTestId('reader-close').click()
+  await page.getByTestId('library-find').getByRole('button', { name: 'Cerrar' }).click()
+  await page.getByTestId('curiosities-open').click()
+  await check('53-curiosidades')
+  await page.keyboard.press('Escape')
 })
 
 test('Inicio, el menú y las demás secciones', async () => {

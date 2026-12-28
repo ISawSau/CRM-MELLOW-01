@@ -52,6 +52,8 @@ export type ToFrame =
     }
   /** Solo leer título, autor y portada (al añadir un libro). */
   | { type: 'inspect'; name: string; data: ArrayBuffer }
+  /** Sacar el texto de todo el libro (para buscar en la biblioteca, D-147). */
+  | { type: 'text'; name: string; data: ArrayBuffer }
   | { type: 'style'; style: FrameStyle }
   | { type: 'go'; to: 'next' | 'prev' | 'left' | 'right' }
   | { type: 'goTo'; href: string }
@@ -85,11 +87,16 @@ export interface FrameLocation {
 export interface BookMatch {
   /** Dónde está: CFI (ebook) o número de página (PDF). */
   target: string
+  /** Parte del libro en la que está (capítulo del EPUB); en un PDF, la página. */
+  section?: number
   chapter: string | null
   pre: string
   match: string
   post: string
 }
+
+/** Una parte del libro: su número (o página), su título si lo tiene, y el texto. */
+export type BookSection = [index: number, label: string | null, text: string]
 
 export interface BookInfo {
   series: string | null
@@ -114,6 +121,8 @@ export type FromFrame =
     }
   | ({ type: 'relocate' } & FrameLocation)
   | ({ type: 'inspected' } & BookInfo)
+  /** El texto del libro, por partes: número, título y texto. */
+  | { type: 'texts'; sections: BookSection[] }
   /** Toque en el libro: izquierda, centro o derecha de la pantalla. */
   | { type: 'tap'; zone: 'left' | 'center' | 'right' }
   | { type: 'key'; key: string }

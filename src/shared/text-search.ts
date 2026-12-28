@@ -25,7 +25,19 @@ function foldChar(c: string): string {
 
 const isSpace = (c: string) => /\s/.test(c)
 /** Guion opcional de fin de línea y marcas invisibles: no cuentan. */
-const isInvisible = (c: string) => /[\u00ad\u200b-\u200d\ufeff]|\p{M}/u.test(c)
+const isInvisible = (c: string) => {
+  const n = c.charCodeAt(0)
+  return (
+    n === 0xad ||
+    (n >= 0x200b && n <= 0x200d) ||
+    n === 0xfeff ||
+    // Tildes sueltas, que van detrás de su letra.
+    (n >= 0x300 && n <= 0x36f) ||
+    (n >= 0x1ab0 && n <= 0x1aff) ||
+    (n >= 0x20d0 && n <= 0x20ff) ||
+    (n >= 0xfe20 && n <= 0xfe2f)
+  )
+}
 
 export function foldQuery(q: string): string {
   return [...q.trim()]

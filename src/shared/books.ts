@@ -106,6 +106,25 @@ export interface ReadingStats {
   books: BookStats[]
 }
 
+/** Datos curiosos de cómo lees (D-148): no son una meta, solo se miran. */
+export interface ReadingCuriosities {
+  /** Segundos leídos en cada hora del día (0…23) y cada día de la semana (lunes, 0). */
+  hours: number[]
+  weekdays: number[]
+  /** El rato más largo sin parar, en segundos. */
+  longest: number
+  totalSeconds: number
+  totalPages: number
+  pagesPerHour: number | null
+  /** Días del último año en los que has leído. */
+  readingDays: number
+  bestStreak: number
+  /** Media de los últimos 30 días, en segundos. */
+  perDay: number
+  /** Lo que queda de cada libro empezado, a tu ritmo. */
+  books: { title: string; left: number; days: number | null }[]
+}
+
 export const readingGoalSchema = z.object({
   /** Libros al año (null: sin objetivo). */
   booksPerYear: z.number().int().min(1).max(1000).nullable(),

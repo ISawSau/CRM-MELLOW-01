@@ -72,6 +72,9 @@ function parseHeader(raw: Buffer): Header {
   }
 }
 
+/** `text`: el texto de los libros para buscar (D-147). Se puede rehacer: no se sincroniza. */
+export type Kind = 'files' | 'thumbs' | 'text'
+
 export class FileStore {
   private readonly encKey: Buffer
   private readonly macKey: Buffer
@@ -89,12 +92,12 @@ export class FileStore {
     zeroize(this.macKey)
   }
 
-  private pathOf(kind: 'files' | 'thumbs', id: string): string {
+  private pathOf(kind: Kind, id: string): string {
     if (!isFileId(id)) throw new Error('Id de archivo no válido')
     return join(this.root, kind, id.slice(0, 2), `${id}.bin`)
   }
 
-  exists(id: string, kind: 'files' | 'thumbs' = 'files'): boolean {
+  exists(id: string, kind: Kind = 'files'): boolean {
     return isFileId(id) && existsSync(this.pathOf(kind, id))
   }
 
@@ -105,7 +108,7 @@ export class FileStore {
   private store(
     read: (buf: Buffer) => number,
     size: number,
-    kind: 'files' | 'thumbs',
+    kind: Kind,
     forcedId?: string,
   ): { id: string; size: number } {
     const nonce = randomBytes(12)
@@ -186,9 +189,18 @@ export class FileStore {
 
   /** Guarda la miniatura de un archivo (con el mismo id, en `thumbs/`). */
   saveThumb(id: string, data: Uint8Array): void {
+    this.saveBeside(id, data, 'thumbs')
+  }
+
+  /** Guarda el texto de un libro, para buscar en él (con el mismo id, en `text/`). */
+  saveText(id: string, data: Uint8Array): void {
+    this.saveBeside(id, data, 'text')
+  }
+
+  private saveBeside(id: string, data: Uint8Array, kind: 'thumbs' | 'text'): void {
     let pos = 0
     const src = Buffer.from(data.buffer, data.byteOffset, data.byteLength)
-    const dest = this.pathOf('thumbs', id)
+    const dest = this.pathOf(kind, id)
     if (existsSync(dest)) rmSync(dest)
     this.store(
       (b) => {
@@ -197,13 +209,13 @@ export class FileStore {
         return n
       },
       src.length,
-      'thumbs',
+      kind,
       id,
     )
   }
 
   /** Tamaño en claro. */
-  size(id: string, kind: 'files' | 'thumbs' = 'files'): number {
+  size(id: string, kind: Kind = 'files'): number {
     const fd = openSync(this.pathOf(kind, id), 'r')
     try {
       const raw = Buffer.alloc(HEADER)
@@ -218,12 +230,7 @@ export class FileStore {
    * Descifra los bytes [start, end] (ambos incluidos) bloque a bloque. Lanza si algún
    * bloque no se autentica (archivo manipulado o clave incorrecta).
    */
-  *readRange(
-    id: string,
-    start = 0,
-    end?: number,
-    kind: 'files' | 'thumbs' = 'files',
-  ): Generator<Buffer> {
+  *readRange(id: string, start = 0, end?: number, kind: Kind = 'files'): Generator<Buffer> {
     const fd = openSync(this.pathOf(kind, id), 'r')
     try {
       const raw = Buffer.alloc(HEADER)
@@ -251,13 +258,18 @@ export class FileStore {
     }
   }
 
-  read(id: string, kind: 'files' | 'thumbs' = 'files'): Buffer {
+  read(id: string, kind: Kind = 'files'): Buffer {
     return Buffer.concat([...this.readRange(id, 0, undefined, kind)])
+  }
+
+  removeText(id: string): void {
+    rmSync(this.pathOf('text', id), { force: true })
   }
 
   remove(id: string): void {
     rmSync(this.pathOf('files', id), { force: true })
     rmSync(this.pathOf('thumbs', id), { force: true })
+    rmSync(this.pathOf('text', id), { force: true })
   }
 }
 

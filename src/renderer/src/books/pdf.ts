@@ -1,5 +1,5 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import type { ReaderTocItem } from '@shared/reader-messages'
+import type { BookSection, ReaderTocItem } from '@shared/reader-messages'
 import { findText } from '@shared/text-search'
 import { fileUrl } from '../data/files'
 import { loadPdfJs } from './pdfjs'
@@ -207,5 +207,20 @@ export async function inspectPdf(
     return { title: str(info.Title), author: str(info.Author), pages: doc.numPages, cover }
   } finally {
     await close()
+  }
+}
+
+/** El texto entero de un PDF, página a página (vacío si está escaneado). */
+export async function pdfText(fileId: string, size: number): Promise<BookSection[]> {
+  const { doc, close } = await openPdf(fileId, size)
+  try {
+    const out: BookSection[] = []
+    for (let n = 1; n <= doc.numPages; n++) {
+      const text = (await pdfPageText(doc, n)).parts.join('')
+      if (text.trim()) out.push([n, null, text])
+    }
+    return out
+  } finally {
+    close()
   }
 }

@@ -1,4 +1,4 @@
-import type { BookInfo, FromFrame, ToFrame } from '@shared/reader-messages'
+import type { BookInfo, BookSection, FromFrame, ToFrame } from '@shared/reader-messages'
 
 /**
  * El marco aislado del lector de ebooks (D-123): otro origen con su propia CSP. Aquí solo
@@ -56,39 +56,56 @@ export class ReaderFrame {
   }
 }
 
-/** Título, autor y portada de un ebook, leídos en un marco aislado invisible. */
-export async function inspectEbook(
+/** Hace una pregunta sobre un libro en un marco aislado invisible y espera la respuesta. */
+async function ask<T>(
   url: string,
-  name: string,
-  data: ArrayBuffer,
-): Promise<BookInfo> {
+  msg: Extract<ToFrame, { data: ArrayBuffer }>,
+  answer: (m: FromFrame) => T | null,
+  ms: number,
+): Promise<T> {
   const host = document.createElement('div')
   host.className = 'reader-inspect'
   document.body.append(host)
   const frame = new ReaderFrame(url, host, true)
   try {
     await withTimeout(frame.ready, 20_000)
-    const info = new Promise<BookInfo>((resolve, reject) => {
+    const reply = new Promise<T>((resolve, reject) => {
       frame.on((m) => {
-        if (m.type === 'inspected') {
-          resolve({
-            title: m.title,
-            series: m.series,
-            seriesNumber: m.seriesNumber,
-            author: m.author,
-            language: m.language,
-            cover: m.cover,
-            coverType: m.coverType,
-          })
-        } else if (m.type === 'error') reject(new Error(m.message))
+        const r = answer(m)
+        if (r) resolve(r)
+        else if (m.type === 'error') reject(new Error(m.message))
       })
     })
-    frame.post({ type: 'inspect', name, data }, [data])
-    return await withTimeout(info, 60_000)
+    frame.post(msg, [msg.data])
+    return await withTimeout(reply, ms)
   } finally {
     frame.destroy()
     host.remove()
   }
+}
+
+/** Título, autor y portada de un ebook. */
+export function inspectEbook(url: string, name: string, data: ArrayBuffer): Promise<BookInfo> {
+  return ask(
+    url,
+    { type: 'inspect', name, data },
+    (m) => {
+      if (m.type !== 'inspected') return null
+      const { title, series, seriesNumber, author, language, cover, coverType } = m
+      return { title, series, seriesNumber, author, language, cover, coverType }
+    },
+    60_000,
+  )
+}
+
+/** El texto entero de un ebook, por partes. */
+export function ebookText(url: string, name: string, data: ArrayBuffer): Promise<BookSection[]> {
+  return ask(
+    url,
+    { type: 'text', name, data },
+    (m) => (m.type === 'texts' ? m.sections : null),
+    120_000,
+  )
 }
 
 export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {

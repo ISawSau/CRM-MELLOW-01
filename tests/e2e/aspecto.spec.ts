@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import type { Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { makeEpub, makePdf } from '../support/books'
 import { FAKE_CSV, fakeNews } from '../support/fake-news'
 import { outside, ugly } from '../support/layout'
 import { collectConsoleErrors, createVaultAndEnter, launchApp } from './app'
@@ -34,6 +35,36 @@ test.beforeAll(async () => {
   page = ctx.page
   errors = collectConsoleErrors(page)
   await createVaultAndEnter(ctx, parent)
+  // Dos libros y unos ratos de lectura, para ver la biblioteca con algo dentro.
+  const files = [join(parent, 'uno.epub'), join(parent, 'manual.pdf')]
+  writeFileSync(files[0]!, makeEpub('Un título de libro bastante largo para probar', 'Autora'))
+  writeFileSync(files[1]!, await makePdf())
+  await ctx.app.evaluate(({ dialog }, files) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: files })) as never
+  }, files)
+  await page.getByTestId('nav-biblioteca').click()
+  await page.getByTestId('add-books').click()
+  await expect(page.getByText('2 libros añadidos.')).toBeVisible({ timeout: 60_000 })
+  await page.evaluate(async () => {
+    const api = (window as unknown as { api: { invoke(c: string, i?: unknown): Promise<unknown> } })
+      .api
+    const r = (await api.invoke('data:query', { entity: 'libro', query: { filters: [] } })) as {
+      data: { id: string }[]
+    }
+    for (let i = 0; i < 12; i++) {
+      const at = Date.now() - i * 27 * 3600_000 - 7200_000
+      await api.invoke('books:saveSession', {
+        id: `sesion-aspecto-${i}`,
+        recordId: r.data[0]!.id,
+        startedAt: new Date(at).toISOString(),
+        endedAt: new Date(at + 1800_000).toISOString(),
+        seconds: 900 + i * 60,
+        fromFraction: i / 40,
+        toFraction: (i + 1) / 40,
+        pages: 20,
+      })
+    }
+  })
 })
 
 test.afterAll(async () => {
@@ -70,6 +101,18 @@ for (const [w, h] of SIZES)
       await go(id)
       await at(id)
     }
+    await go('biblioteca')
+    await page.getByTestId('library-tab-todos').click()
+    await at('biblioteca-libros')
+    await page.getByTestId('library-find-open').click()
+    await page.getByTestId('library-find-input').fill('capítulo')
+    await expect(page.getByTestId('library-find-hit').first()).toBeVisible({ timeout: 30_000 })
+    await at('biblioteca-buscar')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('curiosities-open').click()
+    await expect(page.locator('.curious-bars').first()).toBeVisible()
+    await at('biblioteca-curiosidades')
+    await page.keyboard.press('Escape')
     await go('finanzas')
     await page.getByTestId('finance-add').click()
     await at('finanzas-alta')

@@ -383,6 +383,17 @@ function NotifyBlock() {
           <span>{t('Avisar cuando salga una noticia de peligro (en rojo)')}</span>
         </label>
       )}
+      {settings.data && (
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="notify-week"
+            checked={settings.data.week}
+            onChange={(e) => void save.run({ week: e.target.checked })}
+          />
+          <span>{t('Avisar el domingo por la tarde de que está el resumen de la semana')}</span>
+        </label>
+      )}
       {save.error && <Alert>{save.error.message}</Alert>}
     </Block>
   )

@@ -19,6 +19,7 @@ export class Notifier {
   private tasksDay: string | null = null
   private monthDay: string | null = null
   private talksDay: string | null = null
+  private weekDay: string | null = null
   /** Renovaciones ya avisadas en esta sesión. */
   private readonly renewed = new Set<string>()
 
@@ -34,6 +35,8 @@ export class Notifier {
     private readonly talksOn: (date: string) => number = () => 0,
     /** Suscripciones que se renuevan pronto (D-145). */
     private readonly renewals: () => { id: string; date: string }[] = () => [],
+    /** Es domingo y hay resumen de la semana (D-149). */
+    private readonly weekReady: () => boolean = () => false,
   ) {}
 
   private unlocked(): boolean {
@@ -74,6 +77,24 @@ export class Notifier {
       this.platform.notify(APP, tn(n, 'Mañana tienes {n} charla.', 'Mañana tienes {n} charlas.'))
   }
 
+  /** El domingo desde las 18:00, una vez: el resumen de la semana está listo. */
+  checkWeek(): void {
+    if (!this.unlocked() || !this.vault.data.getNotifySettings().week) return
+    const zone = this.vault.data.getProfile().timeZone
+    const today = todayIn(zone, this.now())
+    if (this.weekDay === today) return
+    const hour = Number(
+      new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit',
+        hourCycle: 'h23',
+        timeZone: zone,
+      }).format(this.now()),
+    )
+    if (hour < 18 || !this.weekReady()) return
+    this.weekDay = today
+    this.platform.notify(APP, t('Tu resumen de la semana está listo en Inicio.'))
+  }
+
   /** Suscripciones que se renuevan pronto: una vez por renovación, sin decir cuáles. */
   checkRenewals(): void {
     if (!this.unlocked()) return
@@ -106,6 +127,7 @@ export class Notifier {
     this.checkMonth()
     this.checkTalks()
     this.checkRenewals()
+    this.checkWeek()
   }
 
   start(): void {

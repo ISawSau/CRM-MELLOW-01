@@ -88,6 +88,7 @@ export function PdfPane({
       if (searchId.current !== id) return
       const items = findText(t?.parts ?? [], text, 300 - total).map((m) => ({
         target: String(n),
+        section: n,
         chapter: chapterOf(n),
         pre: m.pre,
         match: m.match,

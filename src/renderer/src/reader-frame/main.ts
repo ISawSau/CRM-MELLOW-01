@@ -10,6 +10,7 @@ import type {
   FromFrame,
   ReaderTocItem,
   ToFrame,
+  BookSection,
 } from '@shared/reader-messages'
 
 /**
@@ -478,6 +479,7 @@ async function search(id: number, query: string): Promise<void> {
         }
         items.push({
           target: v.getCFI(index, range),
+          section: index,
           chapter,
           pre: m.pre,
           match: m.match,
@@ -693,6 +695,36 @@ async function inspect(msg: Extract<ToFrame, { type: 'inspect' }>): Promise<void
   send({ type: 'inspected', ...info }, cover ? [cover] : [])
 }
 
+/** Todo el texto del libro, con los mismos trozos que la búsqueda del lector (D-147). */
+async function texts(msg: Extract<ToFrame, { type: 'text' }>): Promise<void> {
+  const v = await makeView(msg.name, msg.data)
+  const sections = v.book.sections ?? []
+  const out: BookSection[] = []
+  for (let index = 0; index < sections.length; index++) {
+    const make = sections[index]!.createDocument
+    if (!make) continue
+    try {
+      const doc = await make.call(sections[index])
+      const text = textNodes(doc).parts.join('')
+      if (!text.trim()) continue
+      const range = doc.createRange()
+      range.selectNodeContents(doc.body ?? doc.documentElement)
+      let label: string | null = null
+      try {
+        label = v.getProgressOf(index, range).tocItem?.label?.trim() || null
+      } catch {
+        // Sin índice: va sin título.
+      }
+      out.push([index, label, text])
+    } catch {
+      // Un capítulo que no se puede leer se salta.
+    }
+  }
+  closeView(v)
+  view = null
+  send({ type: 'texts', sections: out })
+}
+
 addEventListener('message', (e: MessageEvent<ToFrame>) => {
   if (e.source !== parent || (parentOrigin !== '*' && e.origin !== parentOrigin)) return
   const msg = e.data
@@ -704,6 +736,9 @@ addEventListener('message', (e: MessageEvent<ToFrame>) => {
       break
     case 'inspect':
       inspect(msg).catch(fail)
+      break
+    case 'text':
+      texts(msg).catch(fail)
       break
     case 'style':
       applyStyle(msg.style)

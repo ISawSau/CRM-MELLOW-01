@@ -16,6 +16,7 @@ import { createDataHandlers } from './data-handlers'
 import { createBooksHandlers } from './books-handlers'
 import type { BooksService } from '../books/books-service'
 import type { FinanceService } from '../finance/finance-service'
+import type { WeekService } from '../week-service'
 import type { MarketService } from '../markets/market-service'
 import { createMarketHandlers } from './market-handlers'
 import type { NewsService } from '../news/news-service'
@@ -35,6 +36,7 @@ export interface HandlerDeps {
   finance: FinanceService
   news: NewsService
   markets: MarketService
+  week: WeekService
   /** Dirección del marco aislado de los ebooks (D-123). */
   readerUrl: () => string
   /** Sube lo pendiente y bloquea (bloqueo manual y automático). */
@@ -60,6 +62,7 @@ export function createHandlers({
   finance,
   news,
   markets,
+  week,
   readerUrl,
   lockWithSync,
   platform,
@@ -260,5 +263,6 @@ export function createHandlers({
     ...createFinanceHandlers(finance, platform),
     ...createNewsHandlers(news),
     ...createMarketHandlers(markets),
+    'week:summary': () => week.summary(),
   }
 }

@@ -380,6 +380,38 @@ test('el PDF de la ficha se ve en el visor de archivos (D-134)', async () => {
   await page.keyboard.press('Escape')
 })
 
+test('buscar en todos los libros: va al sitio y no mueve la página por la que ibas (D-147)', async () => {
+  await page.getByTestId('library-tab-todos').click()
+  const card = page.getByTestId('book-card').filter({ hasText: 'Libro de prueba' })
+  const before = await card.locator('.book-pct').textContent()
+  await page.getByTestId('library-find-open').click()
+  await page.getByTestId('library-find-input').fill('CAPITULO 2')
+  const hits = page.getByTestId('library-find-hit')
+  await expect(hits.first()).toBeVisible({ timeout: 30_000 })
+  await shot('78-buscar-todos')
+  await hits.first().click()
+  await expect.poll(heading, { timeout: 20_000 }).toBe('Capítulo 2')
+  await page.getByTestId('reader-close').click()
+  // Al cerrar se vuelve a la búsqueda, tal como estaba.
+  await expect(page.getByTestId('library-find-input')).toHaveValue('CAPITULO 2')
+  await page.keyboard.press('Escape')
+  await expect(card.locator('.book-pct')).toHaveText(before!)
+  // Ya están preparados: no se vuelven a leer.
+  await page.getByTestId('library-find-open').click()
+  await page.getByTestId('library-find-input').fill('zzzz')
+  await expect(page.getByTestId('library-find-status')).toHaveText('Nada.')
+  await expect(page.getByTestId('library-find-prep')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+})
+
+test('curiosidades de lectura, medio escondidas (D-148)', async () => {
+  await page.getByTestId('curiosities-open').click()
+  await expect(page.getByTestId('curiosities')).toBeVisible()
+  await shot('79-curiosidades')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('curiosities')).toHaveCount(0)
+})
+
 test('«Lista»: los libros con las vistas del motor de datos', async () => {
   await page.getByTestId('library-tab-lista').click()
   await expect(page.getByTestId('page-libro')).toBeVisible()
