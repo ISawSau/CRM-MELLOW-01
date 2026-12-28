@@ -4,6 +4,7 @@ import { EN } from '@shared/i18n/en'
 import {
   classify,
   NEWS_REASONS,
+  placeNews,
   newsTopic,
   readDecision,
   titleDecision,
@@ -34,6 +35,7 @@ describe('marcas de las noticias (D-139)', () => {
     // Si solo se comenta, todavía no es rojo.
     ['El BCE podría bajar los tipos en marzo', 'atencion', 'bajan-tipos', true],
     ['El oro sube por las expectativas de recorte de tipos', 'atencion', 'bajan-tipos', true],
+    ['Illa defenderá el tope a los alquileres', 'atencion', 'precios', true],
     // Y si no los bajan, no se marca.
     ['El BCE descarta bajar los tipos', 'neutral', null],
     ['La Fed mantiene los tipos y no los baja', 'neutral', null],
@@ -92,7 +94,74 @@ describe('marcas de las noticias (D-139)', () => {
   })
 })
 
+describe('en qué parte va cada noticia (D-142)', () => {
+  const cases: [string, string, string | null, string | null][] = [
+    ['ara', 'Pimec demana al nou govern un finançament just', 'politica', 'catalunya'],
+    ['ara', 'Felip VI activa la investidura de Feijóo', 'politica', 'espana'],
+    ['ara', 'Els astronautes tornen a l’Estació Espacial', null, null],
+    [
+      'expansion',
+      'El BOE publica los reales decretos para subir las pensiones',
+      'politica',
+      'espana',
+    ],
+    ['expansion', 'Illa defenderá el tope a los alquileres', 'politica', 'catalunya'],
+    ['investing', 'Francia adelanta las elecciones presidenciales', 'politica', 'mundo'],
+    ['investing', 'UE y Reino Unido, cerca de reducir aranceles sobre el acero', 'politica', 'ue'],
+    ['theobjective', 'El juez decreta prisión provisional para el detenido', null, null],
+    // El efecto en los mercados y los tipos es economía.
+    [
+      'investing',
+      'El petróleo cae mientras los flujos por Ormuz siguen firmes',
+      'economia',
+      'materias',
+    ],
+    ['investing', 'El banco central de Uruguay sube los tipos al 6,25 %', 'economia', 'tipos'],
+    [
+      'juandemariana',
+      '‘Call for papers’ para el XX Congreso de Economía Austríaca',
+      'austriaca',
+      'charla',
+    ],
+    ['juandemariana', 'Presentación del libro de Philipp Bagus', 'austriaca', 'charla'],
+    ['cobden', 'The Wealth of Nations: A Graphic Novel', 'austriaca', 'libro'],
+    ['mises', 'Can America Outgrow Its Debt?', 'austriaca', 'video'],
+    ['expansion', 'La escuela austriaca vuelve a las aulas', 'austriaca', 'articulo'],
+    ['aier', 'Do Phone Bans Help Schools?', null, null],
+  ]
+  it.each(cases)('%s: %s', (source, title, section, detail) => {
+    const p = placeNews({ source, title, decision: null })
+    expect(p && [p.section, p.topic ?? p.scope ?? p.type]).toEqual(section && [section, detail])
+  })
+
+  it('marca también la política, en español y catalán', () => {
+    expect(classify('El Govern limita els lloguers').reason).toBe('precios')
+    expect(classify('Sube el salario mínimo a 1.300 euros').reason).toBe('salario-minimo')
+    expect(classify('Salva tots els decrets llei').reason).toBe('decreto')
+    expect(classify('Francia adelanta las elecciones')).toMatchObject({
+      level: 'neutral',
+      reason: 'elecciones',
+    })
+    expect(classify('La UE firma un acuerdo comercial con India').level).toBe('favorable')
+    expect(classify('La inflación ayuda a reducir la deuda').reason).not.toBe('inflacion-baja')
+    expect(classify('La oferta de pisos se desploma').level).toBe('neutral')
+  })
+})
+
 describe('canales RSS', () => {
+  it('Atom (YouTube): el enlace va en un atributo', () => {
+    const xml = `<feed><entry><title>Human Action</title>
+      <link rel="alternate" href="https://www.youtube.com/watch?v=x&amp;t=1"/>
+      <published>2026-12-25T08:04:01+00:00</published></entry></feed>`
+    expect(parseRss(xml)).toEqual([
+      {
+        title: 'Human Action',
+        url: 'https://www.youtube.com/watch?v=x&t=1',
+        publishedAt: '2026-12-25T08:04:01.000Z',
+      },
+    ])
+  })
+
   it('lee titular, enlace y fecha; lo raro se salta', () => {
     const xml = `<rss><channel><title>Canal</title>
       ${item('<![CDATA[Oro &amp; plata: «sube» <b>hoy</b>]]>', 'https://a.example/1', 'Thu, 24 Dec 2026 08:00:00 +0100')}
@@ -148,7 +217,7 @@ describe('servicio de noticias', () => {
               item('El oro de hace meses', 'https://es.investing.com/viejo', '2026-06-01 16:00:00'),
           )
         if (u.includes('cobden')) return Promise.reject(new Error('sin red'))
-        return ok('<rss></rss>')
+        return ok(u.includes('openlibrary') ? '{"docs":[]}' : '<rss></rss>')
       },
     })
     return { vault, news, urls, setNow: (s: string) => (now = new Date(s)) }
@@ -307,5 +376,64 @@ describe('avisos de peligro (D-141)', () => {
     s.vault.lock()
     await s.notifier.checkNews()
     expect(s.urls).toEqual([])
+  })
+})
+
+describe('libros y canales sin cambios (D-142)', () => {
+  it('libros nuevos de los autores, y un canal que no cambia no se baja dos veces', async () => {
+    const vault = new VaultService({ kdf: TEST_KDF })
+    vaults.push(vault)
+    await vault.create(tempDir(), 'Boveda', 'contraseña de prueba')
+    let now = new Date('2026-12-27T10:00:00Z')
+    let hits304 = 0
+    const doc = (key: string, title: string, author: string) => ({
+      key: `/works/${key}`,
+      title,
+      first_publish_year: 2026,
+      author_name: [author],
+    })
+    const news = new NewsService(vault, {
+      now: () => now,
+      http: (input, init) => {
+        const u = String(input)
+        if (u.startsWith('https://openlibrary.org/')) {
+          expect(decodeURIComponent(u)).toContain('[2024')
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                docs: [
+                  doc('OL1W', 'Ensayos', 'Jesús Huerta De Soto'),
+                  doc('OL2W', 'Keep Going', 'Ellen Hayek Smith'),
+                ],
+              }),
+            ),
+          )
+        }
+        if (!u.includes('juandemariana')) return Promise.resolve(new Response(''))
+        if (new Headers(init?.headers).get('If-None-Match') === '"v1"') {
+          hits304++
+          return Promise.resolve(new Response(null, { status: 304 }))
+        }
+        return Promise.resolve(
+          new Response(
+            item('Argentina, en el sendero', 'https://juandemariana.org/a', now.toUTCString()),
+            { headers: { ETag: '"v1"' } },
+          ),
+        )
+      },
+    })
+    await news.refresh()
+    const titles = () => news.list().items.map((i) => [i.title, i.type])
+    const all = [
+      ['Argentina, en el sendero', 'articulo'],
+      ['Ensayos · Jesús Huerta de Soto', 'libro'],
+    ]
+    expect(titles()).toEqual(all)
+    now = new Date('2026-12-27T12:00:00Z')
+    await news.refresh()
+    expect(hits304).toBe(1)
+    // Los libros no caducan a los 60 días.
+    expect(titles()).toEqual(all)
+    expect(news.list().failed).toEqual([])
   })
 })

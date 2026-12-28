@@ -13,7 +13,7 @@ The interface is in Spanish (Spain) and English (UK); you pick the language on t
 - **Book library and reader:** PDF, EPUB, MOBI, AZW3, FB2 and CBZ (DRM-free), stored encrypted and synced to your phone; a full-screen reader built for mobile (tap or swipe, volume keys, themes, reading-friendly fonts up to 400 %, sharper scanned PDFs), your place kept across devices, reading streak and a yearly goal. Ebooks render in an isolated frame that cannot run the book's scripts or reach the app.
 - **Tasks** with a board, lists, calendar, repeats and checklists; rich-text **notes** and **contacts**.
 - **Finances:** income, spending and savings by month, with a monthly reminder, history and ECB exchange rates.
-- **News:** stock market, gold and central banks, with the danger marked following the Austrian school, and why.
+- **News:** the economy, the politics that affect it (Catalonia, Spain, Europe and the world) and the Austrian school, with the danger marked and why.
 - **Your own collections** with any fields you need, saved views (table, list, kanban, calendar, gallery), filters, formulas, undo and a recycle bin.
 - **Sync between devices** through your own Google Drive or any synced folder: only the changes travel (small encrypted packs), edits made on two devices at once are merged, and it syncs on its own a few seconds after each change. Automatic backups included.
 - **Personalisation:** theme editor, configurable home cards, section icons and mobile bottom bar.

@@ -508,6 +508,9 @@ async function goToMatch(cfi: string): Promise<void> {
 
 // --- Leer en voz alta (D-137) --------------------------------------------------------------
 
+/** El último salto pedido (barra, índice o búsqueda). */
+let moving: Promise<unknown> = Promise.resolve()
+
 let speaking: { index: number; blocks: Element[]; at: number } | null = null
 
 function paintSpoken(on: boolean): void {
@@ -716,19 +719,22 @@ addEventListener('message', (e: MessageEvent<ToFrame>) => {
             : view.goRight())
       break
     case 'goTo':
-      void view?.goTo(msg.href)
+      moving = Promise.resolve(view?.goTo(msg.href)).catch(() => {})
       break
     case 'goToFraction':
-      void view?.goToFraction(msg.fraction)
+      moving = Promise.resolve(view?.goToFraction(msg.fraction)).catch(() => {})
       break
     case 'search':
       void search(msg.id, msg.query)
       break
     case 'goToMatch':
-      void goToMatch(msg.cfi).catch(() => {})
+      moving = goToMatch(msg.cfi).catch(() => {})
       break
     case 'speak':
-      void speak(msg.to).catch(() => send({ type: 'speech', text: null, lang: null }))
+      // Si se acaba de saltar, se espera a llegar: si no, leería la página de antes.
+      void moving
+        .then(() => speak(msg.to))
+        .catch(() => send({ type: 'speech', text: null, lang: null }))
       break
   }
 })

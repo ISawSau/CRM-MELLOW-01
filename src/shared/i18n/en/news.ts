@@ -72,4 +72,34 @@ export const news: Record<string, string> = {
   '(y {n} más)': '(and {n} more)',
   'Avisar cuando salga una noticia de peligro (en rojo)':
     'Notify me when a danger story comes out (in red)',
+  Economía: 'Economy',
+  Política: 'Politics',
+  'Escuela austriaca': 'Austrian school',
+  Cataluña: 'Catalonia',
+  España: 'Spain',
+  Europa: 'Europe',
+  Mundo: 'World',
+  Charla: 'Talk',
+  Libro: 'Book',
+  Vídeo: 'Video',
+  Artículo: 'Article',
+  'en catalán': 'in Catalan',
+  'En Barcelona': 'In Barcelona',
+  'Todas partes': 'Everywhere',
+  'De todo': 'Everything',
+  'Libros nuevos': 'New books',
+  'Charlas en Barcelona, para mirar a mano:': 'Talks in Barcelona, to check yourself:',
+  'Un salario mínimo por ley deja sin empleo a quien aún produce menos que eso.':
+    'A legal minimum wage leaves out of work anyone who still produces less than that.',
+  'Cambiar las reglas por decreto da inseguridad a quien ahorra e invierte.':
+    'Changing the rules by decree makes saving and investing less secure.',
+  'Lo pagan otros con sus impuestos y sostiene lo que no se sostiene solo.':
+    'Others pay for it with their taxes, and it props up what cannot stand on its own.',
+  'Cortan el comercio: todos pagan más y se rompe la división del trabajo.':
+    'They cut trade: everyone pays more and the division of labour breaks.',
+  'Más normas: cuesta más emprender y salen ganando los que ya están dentro.':
+    'More rules: starting a business gets harder and those already in gain.',
+  'Más comercio y más división del trabajo.': 'More trade and more division of labour.',
+  'Puede cambiar los impuestos, el gasto y la regulación.':
+    'It can change taxes, spending and regulation.',
 }

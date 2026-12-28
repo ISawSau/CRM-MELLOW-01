@@ -1424,3 +1424,17 @@ Lo pide el usuario: un aviso del sistema con el titular cuando salga algo en roj
 - **Sin repetir:** solo noticias de las últimas 24 horas que no se conocían, y el mismo motivo contado por varios medios avisa una vez cada 12 horas. La nota oficial avisa siempre. Si salen varias a la vez, van en un solo aviso.
 - **Lo que solo se comenta no avisa,** igual que no se pinta en rojo.
 - **El titular sale en el aviso:** es público. La regla de D-107 (nada del usuario fuera de la bóveda) sigue igual.
+
+### D-142 · Política y escuela austriaca en Noticias (v0.25.0)
+
+El usuario pide movimientos políticos que puedan afectar a la economía (Cataluña, España, Europa y el mundo) y novedades del anarcocapitalismo y la escuela austriaca, con charlas en Barcelona y libros nuevos.
+
+- **Tres pestañas** en vez de una lista: mezclarlo todo taparía las bajadas de tipos.
+- **Política, solo si toca el bolsillo:** el titular tiene que hablar de elecciones, impuestos, presupuestos, decretos, vivienda, etc. El ámbito sale de los nombres del titular y, si no hay, del medio. Lo que cuenta su efecto en los mercados va a Economía.
+- **Las reglas entienden también catalán.**
+- **La escuela austriaca no lleva marcas de peligro:** son opiniones, charlas y libros, no hechos.
+- **Instituto Mises:** su web rechaza a los lectores automáticos; se usa el RSS oficial de su canal de YouTube.
+- **Libros:** Open Library, gratis y sin clave, en una sola consulta por los autores de `BOOK_AUTHORS`. Solo da el año. Google Books responde que no quedan consultas sin clave. Se comprueba el nombre exacto del autor para no colar a otros parecidos.
+- **Charlas en Barcelona:** no hay una fuente automática. La agenda cultural de la Generalitat (datos abiertos) solo tenía 3 conferencias en Barcelona para todo 2027, ninguna de economía, y el RSS de eventos del Juan de Mariana está vacío. Se señalan las que anuncian los institutos y se dejan los enlaces a las agendas.
+- **Menos datos:** cada canal se pide con su `ETag` y, si no ha cambiado, no se baja otra vez. En segundo plano solo se miran los bancos centrales, Investing.com, Expansión y Ara.
+- **Fuera:** Hoppe, Property and Freedom Society y Stephan Kinsella, cuyos canales pesan de 1 a 16 MB. La red del entorno de desarrollo bloquea La Vanguardia, Europa Press, El Confidencial, Politico, BBC y DW, así que no se han podido probar.

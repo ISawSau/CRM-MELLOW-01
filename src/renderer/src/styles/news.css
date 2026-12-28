@@ -83,6 +83,26 @@
   font-size: var(--text-sm);
 }
 
+.news-item[data-type='charla'],
+.news-item[data-type='libro'] {
+  --news-color: var(--accent);
+}
+
+.news-item[data-type='charla'] .news-level,
+.news-item[data-type='libro'] .news-level {
+  color: var(--news-color);
+  font-weight: 600;
+}
+
+.news-near {
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+
+.news-talks {
+  margin: 0;
+}
+
 .news-sources {
   display: grid;
   gap: var(--space-2);

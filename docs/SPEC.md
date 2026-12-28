@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.23 · 28 de diciembre de 2026
+Versión 0.24 · 28 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -285,14 +285,20 @@ Para saber cada mes cuánto ha entrado, cuánto ha salido y cuánto se ha aparta
 
 ### 7.6 Noticias (fase 18)
 
-Titulares de bolsa, oro y plata, bancos centrales, inflación, deuda y materias primas, en una lista de la más nueva a la más antigua.
+Titulares de la más nueva a la más antigua, en tres pestañas:
 
-- **Marcas según la escuela austriaca:** peligro (rojo: bajan los tipos, se crea dinero, controles de precios, expropiaciones, rescates), atención (ámbar: suben los tipos, inflación, deuda, impuestos, aranceles, dinero digital del banco central, recesión), buena señal (verde) e informativa. Cada marca explica su motivo en una frase.
-- **Reglas a la vista, no una IA:** se mira el titular. En las decisiones de la Fed y el BCE se abre la nota oficial para saber si suben, bajan o mantienen. Lo que solo se comenta («podría bajar») no llega a rojo.
-- **Fuentes:** los canales RSS públicos del BCE, la Fed, el Banco de Inglaterra, Investing.com, Expansión, Instituto Juan de Mariana, The Cobden Centre y AIER, sin claves. Cada una se puede apagar. No se envía nada del usuario.
-- Se guardan el titular y el enlace, nunca el artículo, que se abre en el navegador. Se borran a los 60 días y no se sincronizan.
+- **Economía:** bolsa, oro y plata, bancos centrales, inflación, deuda y materias primas. Se filtra por tema.
+- **Política:** lo que puede mover la economía (elecciones, investiduras, presupuestos, impuestos, decretos, vivienda, pensiones, regulación, aranceles, sanciones), en Cataluña, España, Europa y el mundo. Lo demás de la actualidad política no sale (D-142).
+- **Escuela austriaca:** artículos de institutos liberales y austriacos, vídeos del Instituto Mises, charlas (se señala si son en Barcelona) y libros nuevos de sus autores, con enlaces a las agendas de Barcelona que hay que mirar a mano.
+
+Reglas comunes:
+
+- **Marcas según la escuela austriaca** en Economía y Política: peligro (rojo: bajan los tipos, se crea dinero, controles de precios, expropiaciones, rescates), atención (ámbar: suben los tipos, inflación, deuda, impuestos, aranceles, decretos, subvenciones, regulación, salario mínimo, recesión), buena señal (verde) e informativa. Se explica el motivo en una frase.
+- **Reglas a la vista, no una IA:** se mira el titular. En las decisiones de la Fed y el BCE se abre la nota oficial. Lo que solo se comenta («podría bajar») no llega a rojo.
+- **Fuentes:** canales públicos sin clave (RSS, Atom y Open Library para los libros). Cada una se puede apagar. No se envía nada del usuario.
+- Se guardan el titular y el enlace, nunca el artículo, que se abre en el navegador. Se borran a los 60 días (180 los de la escuela austriaca) y no se sincronizan.
 - **Aviso del sistema** cuando sale algo en rojo (D-141): con la app abierta y la bóveda desbloqueada se mira cada 10 minutos. Un hecho contado por varios medios avisa una vez. Se apaga en Ajustes → Avisos.
-- Filtros por nivel y por tema. Informa; no recomienda comprar ni vender.
+- Informa; no recomienda comprar ni vender, ni a quién votar.
 
 ### 7.7 Ajustes
 

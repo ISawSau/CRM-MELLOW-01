@@ -16,17 +16,34 @@ export type NewsTopic = (typeof NEWS_TOPICS)[number]
 
 export type RateDecision = 'baja' | 'sube' | 'mantiene'
 
+export const NEWS_SECTIONS = ['economia', 'politica', 'austriaca'] as const
+export type NewsSection = (typeof NEWS_SECTIONS)[number]
+
+/** A quién afecta un movimiento político. */
+export const NEWS_SCOPES = ['catalunya', 'espana', 'ue', 'mundo'] as const
+export type NewsScope = (typeof NEWS_SCOPES)[number]
+
+/** Qué es cada cosa de la parte de la escuela austriaca. */
+export const NEWS_TYPES = ['charla', 'libro', 'video', 'articulo'] as const
+export type NewsType = (typeof NEWS_TYPES)[number]
+
 export interface NewsSource {
   id: string
   name: string
   kind: 'oficial' | 'prensa' | 'austriaca'
-  lang: 'es' | 'en'
+  lang: 'es' | 'en' | 'ca'
   feeds: readonly string[]
   /** Banco central: cómo se llama en los titulares propios. */
   bank?: string
+  /** De dónde son sus noticias si el titular no lo dice. */
+  scope?: NewsScope
+  /** Se mira también en segundo plano, para los avisos. */
+  watch?: true
+  /** Se enseña todo; en los demás, solo lo que va de economía o de la escuela austriaca. */
+  all?: true
 }
 
-/** Comprobadas el 27/12/2026: responden sin clave y traen noticias recientes. */
+/** Comprobadas el 28/12/2026: responden sin clave y traen noticias recientes. */
 export const NEWS_SOURCES: readonly NewsSource[] = [
   {
     id: 'bce',
@@ -35,6 +52,7 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     lang: 'en',
     feeds: ['https://www.ecb.europa.eu/rss/press.html'],
     bank: 'El BCE',
+    watch: true,
   },
   {
     id: 'fed',
@@ -43,6 +61,7 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     lang: 'en',
     feeds: ['https://www.federalreserve.gov/feeds/press_monetary.xml'],
     bank: 'La Reserva Federal',
+    watch: true,
   },
   {
     id: 'boe',
@@ -51,21 +70,101 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     lang: 'en',
     feeds: ['https://www.bankofengland.co.uk/rss/news'],
     bank: 'El Banco de Inglaterra',
+    watch: true,
   },
   {
     id: 'investing',
     name: 'Investing.com',
     kind: 'prensa',
     lang: 'es',
-    // Materias primas y oro, bolsa, economía e indicadores.
-    feeds: [11, 25, 14, 95].map((n) => `https://es.investing.com/rss/news_${n}.rss`),
+    // Materias primas y oro, bolsa, economía, indicadores y política mundial.
+    feeds: [11, 25, 14, 95, 287].map((n) => `https://es.investing.com/rss/news_${n}.rss`),
+    scope: 'mundo',
+    watch: true,
   },
   {
     id: 'expansion',
     name: 'Expansión',
     kind: 'prensa',
     lang: 'es',
-    feeds: ['https://e00-expansion.uecdn.es/rss/mercados.xml'],
+    feeds: ['mercados', 'economia', 'economia/politica'].map(
+      (x) => `https://e00-expansion.uecdn.es/rss/${x}.xml`,
+    ),
+    scope: 'espana',
+    watch: true,
+  },
+  {
+    id: 'expansioncat',
+    name: 'Expansión Catalunya',
+    kind: 'prensa',
+    lang: 'es',
+    feeds: ['https://e00-expansion.uecdn.es/rss/catalunya.xml'],
+    scope: 'catalunya',
+  },
+  {
+    id: 'ara',
+    name: 'Ara',
+    kind: 'prensa',
+    lang: 'ca',
+    feeds: ['https://www.ara.cat/rss/politica/'],
+    scope: 'catalunya',
+    watch: true,
+  },
+  {
+    id: 'naciodigital',
+    name: 'Nació Digital',
+    kind: 'prensa',
+    lang: 'ca',
+    feeds: ['https://www.naciodigital.cat/rss'],
+    scope: 'catalunya',
+  },
+  {
+    id: 'moncloa',
+    name: 'La Moncloa',
+    kind: 'prensa',
+    lang: 'es',
+    feeds: ['https://www.lamoncloa.gob.es/Paginas/rss.aspx'],
+    scope: 'espana',
+  },
+  {
+    id: 'libertaddigital',
+    name: 'Libertad Digital',
+    kind: 'prensa',
+    lang: 'es',
+    feeds: ['https://feeds2.feedburner.com/libertaddigital/portada'],
+    scope: 'espana',
+  },
+  {
+    id: 'theobjective',
+    name: 'The Objective',
+    kind: 'prensa',
+    lang: 'es',
+    feeds: ['https://theobjective.com/feed/'],
+    scope: 'espana',
+  },
+  {
+    id: 'comision',
+    name: 'Comisión Europea',
+    kind: 'prensa',
+    lang: 'en',
+    feeds: ['https://ec.europa.eu/commission/presscorner/api/rss?language=es&pagesize=10'],
+    scope: 'ue',
+  },
+  {
+    id: 'eurocamara',
+    name: 'Parlamento Europeo',
+    kind: 'prensa',
+    lang: 'en',
+    feeds: ['https://www.europarl.europa.eu/rss/doc/press-releases/es.xml'],
+    scope: 'ue',
+  },
+  {
+    id: 'euronews',
+    name: 'Euronews',
+    kind: 'prensa',
+    lang: 'es',
+    feeds: ['https://es.euronews.com/rss'],
+    scope: 'mundo',
   },
   {
     id: 'juandemariana',
@@ -73,6 +172,24 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     kind: 'austriaca',
     lang: 'es',
     feeds: ['https://juandemariana.org/feed/'],
+    all: true,
+  },
+  {
+    id: 'mises',
+    name: 'Instituto Mises (YouTube)',
+    kind: 'austriaca',
+    lang: 'en',
+    // Su web rechaza los lectores automáticos; su canal de YouTube tiene RSS propio.
+    feeds: ['https://www.youtube.com/feeds/videos.xml?user=misesmedia'],
+    all: true,
+  },
+  {
+    id: 'ostrom',
+    name: 'Institut Ostrom (Barcelona)',
+    kind: 'austriaca',
+    lang: 'ca',
+    feeds: ['https://institutostrom.org/feed/'],
+    all: true,
   },
   {
     id: 'cobden',
@@ -80,6 +197,29 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     kind: 'austriaca',
     lang: 'en',
     feeds: ['https://www.cobdencentre.org/feed/'],
+    all: true,
+  },
+  {
+    id: 'woods',
+    name: 'Tom Woods Show',
+    kind: 'austriaca',
+    lang: 'en',
+    feeds: ['https://tomwoods.com/feed/'],
+  },
+  {
+    id: 'bases',
+    name: 'Fundación Bases',
+    kind: 'austriaca',
+    lang: 'es',
+    feeds: ['https://fundacionbases.org/feed/'],
+    all: true,
+  },
+  {
+    id: 'elcato',
+    name: 'El Cato',
+    kind: 'austriaca',
+    lang: 'es',
+    feeds: ['https://www.elcato.org/rss.xml'],
   },
   {
     id: 'aier',
@@ -88,6 +228,56 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     lang: 'en',
     feeds: ['https://www.aier.org/feed/'],
   },
+  {
+    id: 'sfl',
+    name: 'Students for Liberty',
+    kind: 'austriaca',
+    lang: 'en',
+    feeds: ['https://studentsforliberty.org/feed/'],
+  },
+  {
+    // Sin canal RSS: el servicio pregunta por los autores (BOOK_AUTHORS).
+    id: 'libros',
+    name: 'Open Library (libros nuevos)',
+    kind: 'austriaca',
+    lang: 'es',
+    feeds: [],
+    all: true,
+  },
+]
+
+/** Autores de los que se buscan libros nuevos. */
+export const BOOK_AUTHORS: readonly string[] = [
+  'Jesús Huerta de Soto',
+  'Philipp Bagus',
+  'Juan Ramón Rallo',
+  'Miguel Anxo Bastos',
+  'Hans-Hermann Hoppe',
+  'Ludwig von Mises',
+  'Friedrich Hayek',
+  'Murray Rothbard',
+  'Carl Menger',
+  'Walter Block',
+  'Thomas E. Woods',
+  'Robert P. Murphy',
+  'Guido Hülsmann',
+  'Per Bylund',
+  'Saifedean Ammous',
+  'Stephan Kinsella',
+  'Daniel Lacalle',
+  'Axel Kaiser',
+  'Javier Milei',
+]
+
+/** Dónde mirar a mano las charlas de Barcelona: ninguna de estas agendas se puede leer sola. */
+export const TALK_LINKS: readonly { name: string; url: string }[] = [
+  { name: 'Institut Ostrom', url: 'https://institutostrom.org/' },
+  { name: 'Instituto Juan de Mariana', url: 'https://juandemariana.org/' },
+  {
+    name: 'Meetup',
+    url: 'https://www.meetup.com/find/?keywords=libertarian&location=es--Barcelona',
+  },
+  { name: 'Eventbrite', url: 'https://www.eventbrite.es/d/spain--barcelona/economia/' },
 ]
 
 export const newsSettingsSchema = z.object({
@@ -109,7 +299,13 @@ export interface NewsItem {
 }
 
 export interface NewsRow extends NewsItem {
-  topic: NewsTopic
+  section: NewsSection
+  /** De qué va (economía). */
+  topic: NewsTopic | null
+  /** A quién afecta (política). */
+  scope: NewsScope | null
+  /** Qué es (escuela austriaca). */
+  type: NewsType | null
   level: NewsLevel
   /** Regla que la ha marcado (clave de `NEWS_REASONS`), o null. */
   reason: string | null
@@ -183,13 +379,13 @@ export function newsTopic(title: string, official = false): NewsTopic | null {
 }
 
 const DOWN =
-  '\\b(?:baj(?!o\\b|os?\\b|as?\\b(?= (?:temper|natal)))\\w+|recort\\w+|rebaj\\w+|reduc\\w+|reduj\\w+|cuts?|cutting|lower(?:s|ed|ing)?|slash\\w*|eas(?:es|ed|ing))\\b'
+  '\\b(?:baj(?!o\\b|os?\\b|as?\\b(?= (?:temper|natal)))\\w+|recort\\w+|rebaj\\w+|reduc\\w+|reduj\\w+|abaix\\w+|retall\\w+|redue\\w+|cuts?|cutting|lower(?:s|ed|ing)?|slash\\w*|eas(?:es|ed|ing))\\b'
 const UP =
-  '\\b(?:sub(?:e|en|io|ir|ira|iran|ieron|idas?|iendo)|elev\\w+|aument\\w+|alzas?|encarec\\w+|increment\\w+|repunt\\w+|dispar\\w+|salta\\w*|aceler\\w+|rais\\w+|hik\\w+|increas\\w+|ris(?:es?|ing)|rose|surg\\w+|jump\\w+|soar\\w+|accelerat\\w+|climb\\w+)\\b'
+  '\\b(?:a?puj\\w+|augment\\w+|sub(?:e|en|io|ir|ira|iran|ieron|idas?|iendo)|elev\\w+|aument\\w+|alzas?|encarec\\w+|increment\\w+|repunt\\w+|dispar\\w+|salta\\w*|aceler\\w+|rais\\w+|hik\\w+|increas\\w+|ris(?:es?|ing)|rose|surg\\w+|jump\\w+|soar\\w+|accelerat\\w+|climb\\w+)\\b'
 const RATES =
-  '(?:\\btipos?\\b(?! (?:de (?!inter)|impositiv|medio))|\\btasas?(?: de (?:interes|referencia|fondos))|(?<!\\b(?:tax|unemployment|jobless|growth|birth|mortgage|exchange|freight|default|inflation) )\\brates?\\b)'
-const INFLATION = '\\b(?:inflacion|ipc|inflation|cpi|pce|consumer prices)\\b'
-const TAXES = '\\b(?:impuestos?|irpf|iva|cotizaciones|taxes|tax)\\b'
+  '(?:\\btipos?\\b(?! (?:de (?!inter)|impositiv|medio))|\\btipus d.interes|\\btasas?(?: de (?:interes|referencia|fondos))|(?<!\\b(?:tax|unemployment|jobless|growth|birth|mortgage|exchange|freight|default|inflation) )\\brates?\\b)'
+const INFLATION = '\\b(?:inflacion|ipc|inflation|cpi|pce|consumer prices|inflacio)\\b'
+const TAXES = '\\b(?:impuestos?|impost(?:os)?|irpf|iva|cotizaciones|taxes|tax)\\b'
 const DEBT =
   '\\b(?:deuda (?:publica|del estado|nacional)|deficit|emision neta|national debt|public debt|budget deficit)\\b'
 const SPEND = '\\b(?:gasto publico|government spending|public spending)\\b'
@@ -206,7 +402,7 @@ interface Rule {
   rates?: boolean
 }
 
-/** De más a menos grave; gana la primera que encaja. */
+/** De más a menos grave; gana la primera que encaja. En español, catalán e inglés. */
 const RULES: readonly Rule[] = [
   { id: 'bajan-tipos', level: 'peligro', re: near(DOWN, RATES), rates: true },
   {
@@ -217,7 +413,7 @@ const RULES: readonly Rule[] = [
   {
     id: 'precios',
     level: 'peligro',
-    re: /\b(control(es)? de precios|price (controls?|caps?|ceilings?)|top(e|a|ar|es) (de |a |al |los )?(los )?(precios?|alquiler(es)?|gas)|limit(a|ar|e|es) (los |el )?(precios?|alquiler(es)?)|rent controls?)\b/,
+    re: /\b(control(es)? de precios|price (controls?|caps?|ceilings?)|top(e|a|ar|es) (de |a |al |los )?(los )?(precios?|alquiler(es)?|gas)|limit(a|ar|e|es) (los |el )?(precios?|alquiler(es)?)|(limit\w*|topa(ll|r)\w*) (els |el |al |de )?(preus?|lloguers?)|rent controls?)\b/,
   },
   {
     id: 'propiedad',
@@ -271,15 +467,66 @@ const RULES: readonly Rule[] = [
   {
     id: 'burbuja',
     level: 'atencion',
-    re: /\b(recesion|recession|burbujas?|bubbles?|crash|desplom\w+|panico|quiebras?|curva invertida|inverted yield)\b/,
+    re: near(
+      '\\bdesplom\\w+|\\bhund\\w+',
+      '\\b(?:bolsas?|mercados|acciones|wall street|ibex|nasdaq)\\b',
+    ),
   },
-  { id: 'inflacion-baja', level: 'favorable', re: near(DOWN, INFLATION) },
+  {
+    id: 'burbuja',
+    level: 'atencion',
+    re: /\b(recesion|recession|burbujas?|bubbles?|crash|panico (en|bursatil)|quiebras? (de bancos|bancarias?|en cadena)|curva invertida|inverted yield)\b/,
+  },
+  {
+    id: 'salario-minimo',
+    level: 'atencion',
+    re: near(UP, '\\b(?:salario minimo|salari minim|smi|minimum wage)\\b'),
+  },
+  {
+    id: 'decreto',
+    level: 'atencion',
+    re: /\b(decretazo|(real(es)? )?decretos?[- ]ley(es)?|reales decretos|decrets?[- ]lleis?|executive orders?)\b/,
+  },
+  {
+    id: 'subsidios',
+    level: 'atencion',
+    re: /\b(subsidi\w+|subvenci\w+|escudo social|escut social|ayudas publicas|ajuts publics|state aid)\b/,
+  },
+  {
+    id: 'sanciones',
+    level: 'atencion',
+    re: /\b(sanciones|sancions|sanctions|embargo|bloqueo naval|guerra comercial|trade war)\b/,
+  },
+  {
+    id: 'regulacion',
+    level: 'atencion',
+    re: near(
+      '\\b(?:nuev[oa]s?|nou|nova|noves|new|endurec\\w+|aprueba\\w*|aprova\\w*|obliga\\w*|prohib\\w+)\\b',
+      '\\b(?:regulaci\\w+|regulations?|normativ\\w+|ley de vivienda|llei d.habitatge|directiva|directive)\\b',
+    ),
+  },
+  {
+    id: 'inflacion-baja',
+    level: 'favorable',
+    // «La inflación ayuda a reducir la deuda» no es que baje.
+    re: new RegExp(`^(?!.*inflacion (?:ayuda|permite))(?:.*)(?:${near(DOWN, INFLATION).source})`),
+  },
   { id: 'menos-impuestos', level: 'favorable', re: near(DOWN, TAXES, 24) },
   { id: 'menos-gasto', level: 'favorable', re: near(DOWN, `${SPEND}|${DEBT}`) },
   {
+    id: 'comercio',
+    level: 'favorable',
+    re: /\b(acuerdo (comercial|de libre comercio)|acord comercial|(free )?trade (deal|agreement))\b/,
+  },
+  {
     id: 'menos-estado',
     level: 'favorable',
-    re: /\b(superavit (fiscal|presupuestario)|budget surplus|desregul\w+|deregulat\w+|privatiz\w+|libre comercio|free trade|quantitative tightening|endurecimiento cuantitativo)\b/,
+    re: /\b(superavit (fiscal|presupuestario)|budget surplus|desregul\w+|deregulat\w+|privatiz\w+|quantitative tightening|endurecimiento cuantitativo)\b/,
+  },
+  {
+    id: 'elecciones',
+    level: 'neutral',
+    re: /\b(elecciones|eleccions|elections?|investidura|moci(on|o) de censura|referend\w+)\b/,
   },
 ]
 
@@ -303,6 +550,13 @@ export const NEWS_REASONS: Record<string, string> = {
   'moneda-digital': 'Más control del banco central sobre el dinero de cada uno.',
   refugio: 'Cuando el oro marca máximos suele ser por desconfianza en las monedas.',
   burbuja: 'Suele ser la resaca del crédito barato: se corrigen las malas inversiones.',
+  'salario-minimo': 'Un salario mínimo por ley deja sin empleo a quien aún produce menos que eso.',
+  decreto: 'Cambiar las reglas por decreto da inseguridad a quien ahorra e invierte.',
+  subsidios: 'Lo pagan otros con sus impuestos y sostiene lo que no se sostiene solo.',
+  sanciones: 'Cortan el comercio: todos pagan más y se rompe la división del trabajo.',
+  regulacion: 'Más normas: cuesta más emprender y salen ganando los que ya están dentro.',
+  comercio: 'Más comercio y más división del trabajo.',
+  elecciones: 'Puede cambiar los impuestos, el gasto y la regulación.',
   'inflacion-baja': 'Tu dinero pierde valor más despacio.',
   'menos-impuestos': 'Deja más ahorro en manos de la gente. Mejor aún si también baja el gasto.',
   'menos-gasto': 'Menos deuda que pagar después con impuestos o inflación.',
@@ -313,7 +567,7 @@ export const NEWS_REASONS: Record<string, string> = {
 const HOLD =
   /\b(no (baj|sub|recort|toc|habra)\w*|mant(iene|ienen|uvo|endra|endran|ener)|descarta\w*|congel\w+|sin cambios|aplaza\w*|holds?|held|unchanged|maintain(s|ed)?|keeps?|kept|rules? out|won't|pauses?|paused)\b/
 const MAYBE =
-  /\b(podria\w*|preve\w*|esperan?|esperaba\w*|apuesta\w*|anticipa\w*|expectativas?|perspectivas?|pide\w*|presiona\w*|exige\w*|temor(es)?|teme\w*|debate\w*|probab\w+|descuenta\w*|posibles?|futur\w+|si|cuando|could|may|might|expect(s|ing)?|(is|are) expected|bets?|likely|calls? for|urges?|should|would|if|when|whether)\b|\?/
+  /\b(podria\w*|preve\w*|esperan?|esperaba\w*|apuesta\w*|anticipa\w*|expectativas?|perspectivas?|pide\w*|presiona\w*|exige\w*|temor(es)?|teme\w*|debate\w*|probab\w+|defendera\w*|defiende\w*|propon\w+|proposa\w*|plantea\w*|estudia\w*|promet\w+|quiere\w*|negocia\w*|descuenta\w*|posibles?|futur\w+|si|cuando|could|may|might|expect(s|ing)?|(is|are) expected|bets?|likely|calls? for|urges?|should|would|if|when|whether)\b|\?/
 
 export interface Verdict {
   level: NewsLevel
@@ -377,3 +631,87 @@ export function newsHeadline(n: Pick<NewsItem, 'source' | 'title' | 'decision'>)
       ? t('{bank} sube los tipos de interés', b)
       : t('{bank} mantiene los tipos de interés', b)
 }
+
+/** Movimientos políticos que mueven la economía (español, catalán e inglés, sin acentos). */
+const POLITICS =
+  /\b(eleccion(es)?|eleccio(ns)?|elections?|investidura|moci(on|o) de censura|presupuest\w+|pressupost\w*|budgets?|decretos?|decretazo|decrets?|(ley|llei) (de |del |d.)?(presup\w+|pressup\w+|vivienda|habitatge|chips|control|startups?|autonom\w+|emprend\w+|financ\w+|energ\w+|segunda oportunidad)|(nuevo|futuro|nou|futur) (gobierno|govern)|cambio de gobierno|traspaso de poderes|reformas?|reforms?|impuestos?|impost(os)?|irpf|iva|taxe?s?|arancel\w*|aranzels?|tariffs?|sancion(es)?|sancions|sanctions?|salario minimo|salari minim|smi|pension(es|s)|alquiler(es)?|lloguers?|vivienda|habitatge|financiacion (autonomica|singular)|financament|concierto economico|concert economic|regulaci\w+|regulat\w+|normativ\w+|directiv[ae]s?|acuerdo comercial|acord comercial|trade (deal|agreement|war)|guerra comercial|mercosur|referend\w+|independenc\w+|expropia\w*|nacionaliz\w+|huelga general|vaga general|fondos europeos|fons europeus|(gasto|despesa) (militar|publico|publica|en defensa)|defen[cs]e spending|escudo social|escut social|subvenci\w+|subsid\w+|techo de gasto|embargo|bloqueo naval|ormuz|hormuz)\b/
+
+const SCOPE_WORDS: readonly [NewsScope, RegExp][] = [
+  [
+    'catalunya',
+    /\b(catalunya|cataluna|catala|catalana?|catalans|catalanes|barcelona|generalitat(?! valenciana)|govern (catala|de la generalitat|d.illa)|salvador illa|puigdemont|junqueras|orriols|junts|erc|alianca catalana)\b/,
+  ],
+  [
+    'espana',
+    /\b(espana|espanya|espanol(a|es|as)?|espanyol(a|s|es)?|gobierno|moncloa|sanchez|feijoo|abascal|psoe|pp|vox|sumar|podemos|hacienda|hisenda|boe|congreso|congres dels diputats|senado|tribunal supremo|constitucional)\b/,
+  ],
+  [
+    'ue',
+    /\b(ue|eu|bruselas|brussel(s|les)|union europea|european (union|commission|parliament|council)|comision europea|eurocamara|consejo europeo|von der leyen|meps?|eurozona|euro area)\b/,
+  ],
+  [
+    'mundo',
+    /\b(trump|ee\.? ?uu|eua|estados unidos|china|rusia|russia|putin|ucrania|ukraine|iran|israel|india|japon|japan|argentina|milei|mexico|brasil|brazil|venezuela|cuba|reino unido|uk|francia|france|alemania|germany|italia|italy|serbia|polonia|hungria|portugal|grecia|suecia|suiza|turquia|corea|canada|australia|chile|colombia|peru|lituania|belgica|paises bajos|nueva york|otan|nato|g7|g20|opep|omc|wto|fmi|imf)\b/,
+  ],
+]
+
+const AUSTRIAN =
+  /\b((escuela|escola|economia) austriaca|austrian (school|economics?)|anarcocapital\w*|anarcho-?capital\w*|ancaps?|mises|hayek\w*|rothbard\w*|huerta de soto|hoppe|philipp bagus|rallo|bastos|bohm-bawerk|carl menger|libertari\w+|liberalismo|liberalisme|praxeolog\w+)\b/
+
+const TALK =
+  /\b(charlas?|xerrad(a|es)|conferencias?|conferenci(a|es)|congres(o|os|s)?|jornad(a|as|es)|seminari\w*|webinars?|talleres|taller|cursos?|debates?|encuentros?|trobad(a|es)|call for papers|summit|conferences?|events?|eventos?|presentacion(?= del? libro)|presentacio(?= del llibre)|homenaje|inscripci\w+)\b/
+const BOOK =
+  /\b(?<!comic )(libros?|llibres?|books?|resena|ressenya|novedad(es)? editorial(es)?|graphic novel)\b/
+
+export interface Placement {
+  section: NewsSection
+  topic: NewsTopic | null
+  scope: NewsScope | null
+  type: NewsType | null
+}
+
+/** En qué parte va una noticia, o null si no interesa. */
+export function placeNews(n: Pick<NewsItem, 'source' | 'title' | 'decision'>): Placement | null {
+  const s = NEWS_SOURCES.find((x) => x.id === n.source)
+  if (!s) return null
+  const none = { topic: null, scope: null, type: null }
+  if (s.kind === 'oficial') {
+    const topic = n.decision ? 'tipos' : newsTopic(n.title, true)
+    return topic && { ...none, section: 'economia', topic }
+  }
+  const p = plain(n.title)
+  const topic = newsTopic(n.title)
+  if (s.kind === 'austriaca' || AUSTRIAN.test(p)) {
+    if (s.kind === 'austriaca' && !s.all && !topic && !AUSTRIAN.test(p) && !TALK.test(p))
+      return null
+    const type: NewsType =
+      s.id === 'libros'
+        ? 'libro'
+        : TALK.test(p)
+          ? 'charla'
+          : BOOK.test(p)
+            ? 'libro'
+            : s.id === 'mises'
+              ? 'video'
+              : 'articulo'
+    return { ...none, section: 'austriaca', type }
+  }
+  // Lo que cuenta el efecto en los mercados o en los tipos es economía, aunque nombre a un gobierno.
+  const market =
+    topic === 'metales' ||
+    topic === 'materias' ||
+    topic === 'bolsa' ||
+    (topic === 'tipos' &&
+      /\b(tipos|tasas|interes|rates?|bce|ecb|fed|banco central|bancos centrales)\b/.test(p))
+  if (POLITICS.test(p) && !market) {
+    // «illa» en catalán es una isla; en un titular en español, el president.
+    if (s.lang === 'es' && /\billa\b/.test(p))
+      return { ...none, section: 'politica', scope: 'catalunya' }
+    const scope = SCOPE_WORDS.find(([, re]) => re.test(p))?.[0] ?? s.scope ?? 'mundo'
+    return { ...none, section: 'politica', scope }
+  }
+  return topic && { ...none, section: 'economia', topic }
+}
+
+/** ¿Nombra Barcelona? Para señalar las charlas de cerca. */
+export const inBarcelona = (title: string) => /\b(barcelona|bcn)\b/i.test(title)
