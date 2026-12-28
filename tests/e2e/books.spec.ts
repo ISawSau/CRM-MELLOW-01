@@ -278,7 +278,9 @@ test('más personalización y «El mío»', async () => {
   // Con los controles ocultos queda la página, discreta.
   await (await chapterFrame()).locator('body').click({ position: { x: 5, y: 5 }, force: true })
   await page.waitForTimeout(300)
-  await page.keyboard.press('Escape')
+  // Sin esperar a `press`: la tecla cierra el marco que tiene el foco y, si desaparece antes
+  // de contestar, Playwright se queda esperando para siempre.
+  void page.keyboard.press('Escape').catch(() => {})
   await expect(page.getByTestId('reader')).toHaveCount(0)
 })
 
