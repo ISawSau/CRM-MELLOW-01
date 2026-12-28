@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.25 · 28 de diciembre de 2026
+Versión 0.26 · 28 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -223,7 +223,7 @@ Tabla genérica de vínculos (campo de relación, id de origen, id de destino, p
 - Pantalla de contraseña con una animación ASCII a la derecha (gravedad como en yellowmellow.cc, el ojo o la cerradura; elegible en Ajustes, D-096). Por defecto, una distinta cada vez; en el móvil va encima del formulario y se oculta con el teclado abierto (D-119).
 - **Perfil:** un bloque de Ajustes con nombre, foto, moneda y zona horaria. La foto se reduce a 256 px y va dentro de la base de datos cifrada; la zona horaria decide qué es «hoy».
 - **Inicio:** cinco tarjetas, que se ordenan o se quitan con «Personalizar»: Lectura (el libro que estás leyendo, racha y objetivo), Lo importante de hoy (noticias), Tareas de hoy y atrasadas, Este mes (finanzas) y Notas recientes y fijadas.
-- **Barra lateral:** Inicio y Biblioteca; Tareas, Notas, Contactos, Finanzas y Noticias; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
+- **Barra lateral:** Inicio y Biblioteca; Tareas, Notas, Contactos, Finanzas, Noticias y Mercados; y las colecciones del usuario. En el móvil, la barra inferior trae Inicio, Biblioteca, Tareas y Notas.
 
 ### 7.2 Biblioteca y lector (fase 15)
 
@@ -279,6 +279,9 @@ Para saber cada mes cuánto ha entrado, cuánto ha salido y cuánto se ha aparta
 - **Aviso mensual** para apuntar lo ingresado y lo gastado el mes que acaba: en la propia sección, en la barra lateral, en Inicio y como aviso del sistema una vez al día, sin importes, hasta marcar el mes como repasado. Se elige el día o se apaga.
 - **Historial:** gráfica de los últimos 12 meses y tabla de todos.
 - **Ahorro:** porcentaje de lo ingresado que se quiere apartar (20 % de serie), para qué se ahorra, cuánto hace falta y cuántos meses quedan a este ritmo.
+- **Extracto del banco (D-145):** se elige el CSV y la app adivina las columnas, el formato de los números y el de las fechas (se pueden corregir). Propone la categoría, avisa de lo que ya está y el usuario marca qué añadir. Importar dos veces el mismo extracto no duplica nada. El archivo se lee en el equipo y no se guarda.
+- **Suscripciones (D-145):** importe, cada cuánto y un día de cobro; coste al año, próximo cobro y aviso unos días antes, sin nombres. Los cobros que han llegado se añaden al mes de un toque, como los fijos.
+- **Inflación (D-146):** cuánto poder de compra ha perdido lo ahorrado y cómo quedará dentro de un año, con el índice oficial de España o de la zona euro.
 - **Otras monedas:** se convierten a la del perfil con el tipo del BCE de ese día. Sin tipo, el importe se ve, pero no se suma.
 - Importes en céntimos enteros, nunca en coma flotante. Los totales se calculan a partir de los movimientos.
 - Exportar a CSV. El colchón, el simulador y la inversión quedan para la fase 19, cuando el usuario empiece a invertir.
@@ -308,7 +311,14 @@ Reglas comunes:
 - **Aviso del sistema** cuando sale algo en rojo (D-141): con la app abierta y la bóveda desbloqueada se mira cada 10 minutos. Un hecho contado por varios medios avisa una vez. Se apaga en Ajustes → Avisos.
 - Informa; no recomienda comprar ni vender, ni a quién votar.
 
-### 7.7 Ajustes
+### 7.7 Mercados (fase 18)
+
+- **Precios (D-146):** oro, plata y tus criptomonedas favoritas (hasta 15, elegidas entre todas las que cotizan en euros en Kraken), en euros o dólares según el perfil, con la variación del día y su gráfica.
+- **Temperatura de la economía:** tipos del BCE y de la Fed, inflación de España, la zona euro y EE. UU., crecimiento del dinero (M3), euríbor y euro/dólar, con su historia y una marca según la escuela austriaca.
+- Fuentes oficiales y sin clave: BCE, Eurostat, Fed de Nueva York y BLS; precios de Kraken y gold-api.com. Se miran al entrar y cada 5 minutos con la pantalla abierta; los datos oficiales, cada 12 horas. No se sincronizan.
+- Informa; no recomienda comprar ni vender.
+
+### 7.8 Ajustes
 
 Perfil (nombre, foto, moneda y zona horaria) · bóveda · seguridad (contraseña, autobloqueo, clave de recuperación; en el móvil, cuánto sigue desbloqueada tras salir de la app, D-130) · barra inferior del móvil (qué secciones y en qué orden, D-129) · sincronización y copias · apariencia (selector de temas con los predefinidos claro y oscuro, temas propios creados y editados desde la app, densidad compacta o cómoda) · campos, etiquetas, estados y pipelines · versiones nuevas: aviso al abrir la bóveda y cada hora, «Buscar ahora» y «Actualizar» desde la app con la huella SHA-256 comprobada (Windows, AppImage, .pacman con su comando y Android; D-114, D-120).
 
@@ -354,7 +364,7 @@ Cada fase termina con algo que funciona, tests y build verificado en Windows y L
 | 15. Biblioteca y lector | Libros en PDF y ebook cifrados en la bóveda, lector pensado para el móvil con apariencia a tu gusto, posición sincronizada, ratos de lectura, racha y objetivo anual (D-123). |
 | 16. Limpieza | Fuera todo lo de media buying, clientes, facturación, informes, Gmail y herramientas (fases 2 a 4, 6 a 11 y 14), con copia de seguridad antes. Se quedan biblioteca, tareas, notas, contactos y colecciones (D-136). |
 | 17. Lector a fondo | Abrir en el libro que se está leyendo, buscar en el libro, notas al pie sin perder la página, volver tras un salto, lectura en voz alta, colecciones y series, y más personalización. |
-| 18. Finanzas | Movimientos, resumen e historial de cada mes, aviso mensual y objetivo de ahorro (D-138). Noticias de bolsa, oro y bancos centrales marcadas según la escuela austriaca (D-139). |
+| 18. Finanzas | Movimientos, resumen e historial de cada mes, aviso mensual y objetivo de ahorro (D-138). Noticias de bolsa, oro y bancos centrales marcadas según la escuela austriaca (D-139). Extractos del banco, suscripciones y mercados (D-145, D-146). |
 | 19. Inversión | Colchón, simulador, cartera e impuestos. Cuando el usuario empiece a invertir. |
 
 Hasta la fase 5, el traslado entre ordenadores se hace copiando la carpeta de la bóveda manualmente.

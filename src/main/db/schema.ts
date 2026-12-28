@@ -194,6 +194,32 @@ export const savedNews = sqliteTable('saved_news', {
   savedAt: text('saved_at').notNull(),
 })
 
+/** Suscripciones (D-145): lo que se paga cada cierto tiempo, con su próximo cobro. */
+export const subscriptions = sqliteTable('subscriptions', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  amount: integer('amount').notNull(),
+  currency: text('currency').notNull(),
+  period: text('period').notNull(),
+  anchor: text('anchor').notNull(),
+  scope: text('scope').notNull(),
+  category: text('category').notNull(),
+  notifyDays: integer('notify_days'),
+  active: integer('active').notNull(),
+  updatedAt: text('updated_at').notNull(),
+})
+
+/** Datos públicos de mercados e inflación (D-146): cada equipo los baja, no se sincronizan. */
+export const marketData = sqliteTable(
+  'market_data',
+  {
+    series: text('series').notNull(),
+    date: text('date').notNull(),
+    value: real('value').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.series, t.date] })],
+)
+
 // --- Biblioteca (fase 15, D-123) -------------------------------------------------------
 
 /** Por dónde va cada libro (uno por registro de la entidad `libro`). */

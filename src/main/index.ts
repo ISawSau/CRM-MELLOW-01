@@ -72,6 +72,7 @@ if (process.argv.includes('--autoprueba')) {
       google: testUrl('CRM_TEST_GOOGLE_URL'),
       ecb: testUrl('CRM_TEST_ECB_URL'),
       news: testUrl('CRM_TEST_NEWS_URL'),
+      markets: testUrl('CRM_TEST_MARKETS_URL'),
     },
     // La app instalada consulta GitHub; sin empaquetar, solo un servidor falso de los tests.
     ...(app.isPackaged ? {} : { releasesUrl: testUrl('CRM_TEST_RELEASES_URL') ?? null }),

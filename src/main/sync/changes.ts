@@ -49,7 +49,7 @@ interface TableInfo {
 }
 
 /** Tablas que nunca se sincronizan: internas e índice de búsqueda. */
-const SKIP_PREFIXES = ['sqlite_', '__drizzle', 'search_fts', 'sync_', 'news_']
+const SKIP_PREFIXES = ['sqlite_', '__drizzle', 'search_fts', 'sync_', 'news_', 'market_']
 /**
  * Tablas con id autonumérico: dos equipos darían el mismo número a filas distintas, así
  * que se identifican por sus columnas naturales.

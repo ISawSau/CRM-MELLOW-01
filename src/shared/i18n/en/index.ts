@@ -1,6 +1,7 @@
 import { books } from './books'
 import { common } from './common'
 import { data } from './data'
+import { money } from './money'
 import { news } from './news'
 import { finance } from './finance'
 import { fixes } from './fixes'
@@ -24,5 +25,6 @@ export const EN: Record<string, string> = {
   ...sync,
   ...finance,
   ...news,
+  ...money,
   ...fixes,
 }

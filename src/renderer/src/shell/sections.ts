@@ -33,6 +33,7 @@ export const SECTION_GROUPS: SectionGroup[] = [
       { id: 'contactos', label: 'Contactos', entity: 'contacto' },
       { id: 'finanzas', label: 'Finanzas' },
       { id: 'noticias', label: 'Noticias' },
+      { id: 'mercados', label: 'Mercados' },
     ],
   },
 ]

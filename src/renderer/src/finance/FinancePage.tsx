@@ -9,12 +9,15 @@ import {
   type Movement,
   type Scope,
 } from '@shared/finance'
+import { formatNumber } from '@shared/format'
 import { intlLocale, t, tn } from '@shared/i18n'
 import { useProfile, useTimeZone } from '../data/nav'
 import { call, IpcCallError } from '../lib/ipc'
 import { useToast } from '../ui/Toast'
 import { FinanceSettingsTab } from './FinanceSettingsTab'
 import { History } from './History'
+import { ImportCsv } from './ImportCsv'
+import { Subscriptions } from './Subscriptions'
 import {
   money,
   monthLabel,
@@ -27,9 +30,10 @@ import {
 } from './hooks'
 import { MovementForm, SCOPE_LABELS, TYPE_LABELS } from './MovementForm'
 
-type Tab = 'mes' | 'historial' | 'ajustes'
+type Tab = 'mes' | 'suscripciones' | 'historial' | 'ajustes'
 const TABS: [Tab, string][] = [
   ['mes', 'Mes'],
+  ['suscripciones', 'Suscripciones'],
   ['historial', 'Historial'],
   ['ajustes', 'Ajustes'],
 ]
@@ -37,6 +41,8 @@ const TABS: [Tab, string][] = [
 /** Cuánto hay ahorrado y cuánto falta para el objetivo. */
 function Savings({ summary, settings }: { summary: FinanceSummary; settings: FinanceSettings }) {
   const { amount, name } = settings.goal
+  const inf = summary.inflation
+  const cur = summary.currency
   const left = monthsToGoal(summary.savedTotal, amount, summary.months)
   return (
     <section className="fin-goal" data-testid="finance-savings">
@@ -63,6 +69,26 @@ function Savings({ summary, settings }: { summary: FinanceSummary; settings: Fin
           </span>
         </>
       )}
+      {inf && inf.saved > 0 && (
+        <div className="fin-inflation" data-testid="finance-inflation">
+          {inf.lost > 0 && (
+            <span>
+              {t('La inflación ya le ha quitado {amount} de poder de compra.', {
+                amount: money(inf.lost, cur),
+              })}
+            </span>
+          )}
+          <span className="faint">
+            {t(
+              'Con los precios subiendo un {n} % al año, dentro de un año comprará como {amount}.',
+              {
+                n: formatNumber(inf.rate, 1),
+                amount: money(inf.nextYear, cur),
+              },
+            )}
+          </span>
+        </div>
+      )}
     </section>
   )
 }
@@ -77,6 +103,7 @@ export function FinancePage() {
   const [month, setMonth] = useState(() => monthOf(today))
   const [scope, setScope] = useState<Scope | null>(null)
   const [editing, setEditing] = useState<Movement | 'new' | null>(null)
+  const [importing, setImporting] = useState(false)
   const summary = useFinanceSummary(scope).data
   const settings = useFinanceSettings().data
   const detail = useFinanceMonth(month, scope).data
@@ -86,6 +113,10 @@ export function FinancePage() {
   useEffect(() => {
     if (missing) void call('finance:refreshRates').catch(() => {})
   }, [missing])
+  // Y la inflación oficial, para medir el ahorro.
+  useEffect(() => {
+    void call('markets:refreshInflation').catch(() => {})
+  }, [])
 
   if (!summary || !settings || !detail || !profile.data)
     return <div className="page" aria-busy="true" />
@@ -196,6 +227,13 @@ export function FinancePage() {
             setTab('mes')
           }}
         />
+      ) : tab === 'suscripciones' ? (
+        <Subscriptions
+          currency={cur}
+          today={today}
+          scope={scope ?? settings.defaultScope}
+          categories={summary.categories}
+        />
       ) : tab === 'ajustes' ? (
         <FinanceSettingsTab
           settings={settings}
@@ -274,6 +312,14 @@ export function FinancePage() {
               >
                 + {t('Añadir movimiento')}
               </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setImporting(true)}
+                data-testid="finance-import"
+              >
+                {t('Subir extracto (CSV)')}
+              </button>
               {detail.pendingFixed > 0 && (
                 <button
                   type="button"
@@ -285,6 +331,18 @@ export function FinancePage() {
                 </button>
               )}
             </div>
+          )}
+
+          {importing && (
+            <ImportCsv
+              currency={cur}
+              categories={summary.categories}
+              defaultScope={scope ?? settings.defaultScope}
+              onClose={(m) => {
+                setImporting(false)
+                if (m) setMonth(m)
+              }}
+            />
           )}
 
           <div className="fin-columns">

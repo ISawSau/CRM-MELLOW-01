@@ -1,14 +1,25 @@
-import { todayIn } from '@shared/data/dates'
+import { shiftDate, todayIn } from '@shared/data/dates'
 import { AppError } from '@shared/errors'
+import { createHash } from 'node:crypto'
+import { hintCategory, merchant, type BankRow } from '@shared/bank-csv'
 import {
+  chargesIn,
   financeSettingsSchema,
   fixedDate,
   monthOf,
   movementSchema,
   pendingMonth,
   percentOf,
+  nextCharge,
+  savingsInflation,
+  subscriptionSchema,
   sumMonth,
+  yearlyCents,
   type FinanceSettings,
+  type ImportPreview,
+  type Scope,
+  type Subscription,
+  type SubscriptionList,
   type FinanceSummary,
   type MonthDetail,
   type Movement,
@@ -32,6 +43,8 @@ export interface FinanceServiceOptions {
   http?: FetchLike
   /** Servidor del BCE; null: no se sale a la red (desarrollo y tests). */
   ecbUrl?: string | null
+  /** Índice de precios por mes de España o la zona euro (D-146). */
+  priceIndex?: (area: 'ES' | 'EA') => Map<string, number>
 }
 
 /** Finanzas (fase 18, D-138): movimientos, resumen de cada mes y ahorro. */
@@ -124,6 +137,9 @@ export class FinanceService {
       currency: this.currency(),
       months: months.slice(0, MAX_MONTHS),
       savedTotal: months.reduce((n, m) => n + m.saved, 0),
+      inflation: this.o.priceIndex
+        ? savingsInflation(months, this.o.priceIndex(this.settings().inflation))
+        : null,
       missingRates: rows.some((r) => r.base === null),
       pending: this.pending(),
       categories: [...new Set(rows.map((r) => r.category).filter(Boolean))].sort(),
@@ -185,13 +201,31 @@ export class FinanceService {
   /** El id de un fijo en un mes es siempre el mismo: dos equipos no lo duplican. */
   private missingFixed(month: string): Movement[] {
     const has = this.db.prepare('SELECT 1 FROM movements WHERE id = ?')
-    return this.settings()
-      .fixed.map(({ day, ...f }) => ({
-        ...f,
-        id: `${f.id.slice(0, 56)}-${month}`,
-        date: fixedDate(month, day),
-      }))
-      .filter((m) => !has.get(m.id))
+    const fixed = this.settings().fixed.map(({ day, ...f }) => ({
+      ...f,
+      id: `${f.id.slice(0, 56)}-${month}`,
+      date: fixedDate(month, day),
+    }))
+    // Las suscripciones, solo los cobros que ya han llegado.
+    const today = this.today()
+    const subs = this.subs()
+      .filter((x) => x.active)
+      .flatMap((x) =>
+        chargesIn(x.anchor, x.period, month)
+          // Ni de antes del día de cobro que puso el usuario.
+          .filter((date) => date <= today && date >= x.anchor)
+          .map((date) => ({
+            id: `${x.id.slice(0, 53)}-${date}`,
+            date,
+            type: 'gasto' as const,
+            amount: x.amount,
+            currency: x.currency,
+            scope: x.scope,
+            concept: x.name,
+            category: x.category,
+          })),
+      )
+    return [...fixed, ...subs].filter((m) => !has.get(m.id))
   }
 
   /** Añade los fijos que faltan en un mes. */
@@ -202,6 +236,129 @@ export class FinanceService {
     })()
     if (list.length) this.touched()
     return list.length
+  }
+
+  // --- Suscripciones (D-145) -----------------------------------------------------
+
+  private subs(): Subscription[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT id, name, amount, currency, period, anchor, scope, category,
+             notify_days AS notifyDays, active FROM subscriptions`,
+        )
+        .all() as (Omit<Subscription, 'active'> & { active: number })[]
+    ).map((x) => ({ ...x, active: x.active === 1 }))
+  }
+
+  subscriptions(): SubscriptionList {
+    const today = this.today()
+    const to = this.currency()
+    const items = this.subs()
+      .map((x) => ({
+        ...x,
+        next: nextCharge(x.anchor, x.period, today),
+        yearly: convertCents(this.db, yearlyCents(x.amount, x.period), x.currency, to, today),
+      }))
+      .sort((a, b) => Number(b.active) - Number(a.active) || (a.next < b.next ? -1 : 1))
+    const active = items.filter((x) => x.active)
+    return {
+      items,
+      yearly: active.reduce((n, x) => n + (x.yearly ?? 0), 0),
+      missingRates: active.some((x) => x.yearly === null),
+    }
+  }
+
+  saveSubscription(input: Subscription): void {
+    const x = subscriptionSchema.parse(input)
+    this.db
+      .prepare(
+        `INSERT INTO subscriptions (id, name, amount, currency, period, anchor, scope, category,
+           notify_days, active, updated_at)
+         VALUES (@id, @name, @amount, @currency, @period, @anchor, @scope, @category,
+           @notifyDays, @active, @at)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, amount = excluded.amount,
+           currency = excluded.currency, period = excluded.period, anchor = excluded.anchor,
+           scope = excluded.scope, category = excluded.category,
+           notify_days = excluded.notify_days, active = excluded.active,
+           updated_at = excluded.updated_at`,
+      )
+      .run({ ...x, active: x.active ? 1 : 0, at: this.now().toISOString() })
+    this.touched()
+  }
+
+  removeSubscription(id: string): void {
+    this.db.prepare('DELETE FROM subscriptions WHERE id = ?').run(id)
+    this.touched()
+  }
+
+  /** Cuántas se renuevan hoy o dentro de los días elegidos en cada una, y el día más cercano. */
+  renewals(): { id: string; date: string }[] {
+    const today = this.today()
+    return this.subs().flatMap((x) => {
+      if (!x.active || x.notifyDays === null) return []
+      const date = nextCharge(x.anchor, x.period, today)
+      return date <= shiftDate(today, x.notifyDays) ? [{ id: x.id, date }] : []
+    })
+  }
+
+  // --- Extracto del banco (D-145) --------------------------------------------------
+
+  /** Lo que se importaría: con su categoría propuesta y avisando de lo que ya está. */
+  previewImport(rows: BankRow[], scope: Scope): ImportPreview[] {
+    const existing = this.rows()
+    const cur = this.currency()
+    // La categoría que más has puesto a cada comercio.
+    const learned = new Map<string, Map<string, number>>()
+    for (const m of existing) {
+      const key = merchant(m.concept)
+      if (!key || !m.category) continue
+      const c = learned.get(`${m.type}|${key}`) ?? new Map<string, number>()
+      c.set(m.category, (c.get(m.category) ?? 0) + 1)
+      learned.set(`${m.type}|${key}`, c)
+    }
+    const ids = new Set(existing.map((m) => m.id))
+    const same = new Set(existing.map((m) => `${m.date}|${m.type}|${m.amount}|${m.currency}`))
+    const times = new Map<string, number>()
+    return rows.map((r) => {
+      const type = r.amount > 0 ? ('ingreso' as const) : ('gasto' as const)
+      const amount = Math.abs(r.amount)
+      const currency = r.currency ?? cur
+      // Dos cargos iguales el mismo día son dos: se numeran. Importar el mismo extracto otra
+      // vez da los mismos ids, así que no se duplica nada.
+      const key = `${r.date}|${r.amount}|${currency}|${r.concept}`
+      const n = (times.get(key) ?? 0) + 1
+      times.set(key, n)
+      const id = `banco-${createHash('sha256').update(`${key}|${n}`).digest('hex').slice(0, 32)}`
+      const best = [...(learned.get(`${type}|${merchant(r.concept)}`) ?? [])].sort(
+        (a, b) => b[1] - a[1],
+      )[0]?.[0]
+      const known = ids.has(id)
+      return {
+        movement: {
+          id,
+          date: r.date,
+          type,
+          amount,
+          currency,
+          scope,
+          concept: r.concept,
+          category: best ?? (type === 'gasto' ? hintCategory(r.concept) : ''),
+        },
+        known,
+        similar: !known && same.has(`${r.date}|${type}|${amount}|${currency}`),
+      }
+    })
+  }
+
+  /** Guarda los movimientos que ha elegido el usuario. */
+  importMovements(list: Movement[]): number {
+    const valid = list.map((m) => movementSchema.parse(m))
+    this.db.transaction(() => {
+      for (const m of valid) this.put(m)
+    })()
+    if (valid.length) this.touched()
+    return valid.length
   }
 
   /** Mes por repasar (para el aviso, la barra lateral e Inicio). */
@@ -221,7 +378,12 @@ export class FinanceService {
    */
   async refreshRates(): Promise<boolean> {
     if (this.o.ecbUrl === null) return false
-    const missing = this.rows().filter((r) => r.base === null)
+    const missing: Pick<MovementRow, 'date' | 'currency'>[] = this.rows().filter(
+      (r) => r.base === null,
+    )
+    const today = this.today()
+    for (const x of this.subscriptions().items)
+      if (x.yearly === null) missing.push({ date: today, currency: x.currency })
     if (!missing.length) return false
     const currencies = new Set([...missing.map((r) => r.currency), this.currency()])
     let stored = 0

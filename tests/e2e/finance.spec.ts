@@ -103,6 +103,41 @@ test('objetivo, fijos de cada mes e historial', async () => {
   await shot('73-inicio-finanzas')
 })
 
+test('subir el extracto del banco: elegir, categoría y no duplicar (D-145)', async () => {
+  await page.getByTestId('nav-finanzas').click()
+  const file = (rows: string) => ({
+    name: 'extracto.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`Fecha;Concepto;Importe;Saldo\n${rows}`),
+  })
+  const ROWS = '05/03/2026;PANADERIA SOL;-3,20;100,00\n06/03/2026;NOMINA;1.500,00;1.600,00'
+  await page.getByTestId('finance-import').click()
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'mal.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('hola;esto;no\nes;un;extracto'),
+  })
+  await expect(page.getByTestId('import-csv')).toContainText('No encuentro movimientos')
+  await page.getByTestId('import-file').setInputFiles(file(ROWS))
+  const rows = page.getByTestId('import-row')
+  await expect(rows).toHaveCount(2)
+  await rows.first().getByPlaceholder('Categoría').fill('Pan')
+  await page.getByTestId('import-save').click()
+  await expect(page.getByTestId('finance-month')).toContainText('marzo de 2026')
+  await expect(page.getByTestId('movement')).toHaveCount(2)
+  await expect(page.getByTestId('finance-categories')).toContainText('Pan')
+  // Otra vez el mismo, con uno nuevo: solo se marca el nuevo, con la categoría aprendida.
+  await page.getByTestId('finance-import').click()
+  await page
+    .getByTestId('import-file')
+    .setInputFiles(file(`${ROWS}\n07/03/2026;PANADERIA SOL;-4,00;1.596,00`))
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toContainText('ya estaba')
+  await expect(rows.last().getByPlaceholder('Categoría')).toHaveValue('Pan')
+  await page.getByTestId('import-save').click()
+  await expect(page.getByTestId('movement')).toHaveCount(3)
+})
+
 test('sin errores de consola ni de la CSP', () => {
   expect(errors).toEqual([])
 })

@@ -1,3 +1,11 @@
+## Novedades de la 0.27.0 · Dinero y mercados
+
+- **Sube el extracto de tu banco:** en Finanzas, elige el CSV y la app reconoce los movimientos, propone la categoría y te avisa de lo que ya tenías. Tú eliges qué se añade.
+- **Suscripciones:** cuánto te cuestan al año y un aviso antes de cada cobro.
+- **Tu ahorro frente a la inflación:** cuánto poder de compra ha perdido, con datos oficiales.
+- **Mercados, sección nueva:** oro, plata y las criptomonedas que elijas como favoritas entre más de 400.
+- **La temperatura de la economía:** tipos del BCE y de la Fed, inflación, crecimiento del dinero, euríbor y euro/dólar, con su historia y su marca.
+
 ## Novedades de la 0.26.0 · Noticias a tu manera
 
 - **Lo importante de hoy, en Inicio:** las noticias clave de las últimas 24 horas, primero lo rojo.

@@ -129,6 +129,16 @@ export const IPC_CHANNELS = [
   'finance:setSettings',
   'finance:refreshRates',
   'finance:exportCsv',
+  'finance:subscriptions',
+  'finance:saveSubscription',
+  'finance:removeSubscription',
+  'finance:previewImport',
+  'finance:importMovements',
+  'markets:list',
+  'markets:refresh',
+  'markets:refreshInflation',
+  'markets:setSettings',
+  'markets:coins',
 ] as const
 
 export const IPC_EVENTS = [
@@ -141,4 +151,5 @@ export const IPC_EVENTS = [
   'books:changed',
   'finance:changed',
   'news:changed',
+  'markets:changed',
 ] as const

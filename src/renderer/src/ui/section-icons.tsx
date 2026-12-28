@@ -293,6 +293,7 @@ export const DEFAULT_SECTION_ICONS: Record<string, string> = {
   tareas: 'list-todo',
   finanzas: 'wallet',
   noticias: 'newspaper',
+  mercados: 'chart-line',
   biblioteca: 'book-open',
   papelera: 'trash-2',
   ajustes: 'settings',

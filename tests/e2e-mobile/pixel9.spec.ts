@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { Server } from 'node:http'
-import { fakeNews } from '../support/fake-news'
+import { FAKE_CSV, fakeNews } from '../support/fake-news'
 import { outside, ugly } from '../support/layout'
 
 /**
@@ -37,7 +37,12 @@ test.beforeAll(async ({ browser }) => {
   const news = await fakeNews()
   server = news.server
   engine = spawn(process.execPath, ['tests/e2e-mobile/serve.mjs'], {
-    env: { ...process.env, CRM_MOBILE_PORT: String(PORT), CRM_TEST_NEWS_URL: news.url },
+    env: {
+      ...process.env,
+      CRM_MOBILE_PORT: String(PORT),
+      CRM_TEST_NEWS_URL: news.url,
+      CRM_TEST_MARKETS_URL: news.url,
+    },
     stdio: 'inherit',
   })
   await expect
@@ -130,6 +135,46 @@ test('Finanzas: mes, alta, historial y ajustes', async () => {
   await page.getByTestId('finance-tab-ajustes').click()
   await page.getByTestId('finance-add-fixed').click()
   await check('23-ajustes')
+})
+
+test('Finanzas: suscripciones y extracto del banco (D-145)', async () => {
+  await page.getByTestId('finance-tab-suscripciones').click()
+  await check('24-suscripciones-vacias')
+  await page.getByTestId('sub-add').click()
+  await page.getByTestId('sub-name').fill('Un editor de vídeo con un nombre bastante largo')
+  await page.getByTestId('sub-amount').fill('29,99')
+  await check('25-suscripcion')
+  await page.getByTestId('sub-save').click()
+  await expect(page.getByTestId('subs-total')).toContainText(/359,88/)
+  await check('26-suscripciones')
+  await page.getByTestId('finance-tab-mes').click()
+  await page.getByTestId('finance-import').click()
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'extracto.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(FAKE_CSV),
+  })
+  await expect(page.getByTestId('import-row')).toHaveCount(3)
+  await check('27-extracto')
+  await page.getByTestId('import-columns').click()
+  await check('28-extracto-columnas')
+  await page.getByTestId('import-save').click()
+  await expect(page.getByTestId('finance-month')).toContainText('noviembre')
+  await expect(page.getByTestId('movement')).toHaveCount(3)
+  await check('29-extracto-listo')
+})
+
+test('Mercados y elegir criptomonedas (D-146)', async () => {
+  await openSection('mercados')
+  await expect(page.getByTestId('series-bce')).toContainText('2,25 %', { timeout: 20_000 })
+  await check('40-mercados')
+  await page.getByTestId('coins-choose').click()
+  await page.getByTestId('coin-PEPE').click()
+  await check('41-criptos')
+  await page.getByTestId('coin-done').click()
+  await expect(page.getByTestId('market-price')).toHaveCount(4)
+  await page.getByTestId('series-eurusd').scrollIntoViewIfNeeded()
+  await check('42-mercados-abajo')
 })
 
 test('Inicio, el menú y las demás secciones', async () => {
