@@ -1,4 +1,4 @@
-import { todayIn } from '@shared/data/dates'
+import { shiftDate, todayIn } from '@shared/data/dates'
 import { t, tn } from '@shared/i18n'
 import type { Platform } from './platform'
 import type { VaultService } from './vault/vault-service'
@@ -18,6 +18,7 @@ export class Notifier {
   /** Día en que ya se avisó de las tareas (en memoria: como mucho una vez al día y sesión). */
   private tasksDay: string | null = null
   private monthDay: string | null = null
+  private talksDay: string | null = null
 
   constructor(
     private readonly vault: VaultService,
@@ -27,6 +28,8 @@ export class Notifier {
     private readonly now: () => Date = () => new Date(),
     /** Mira las noticias y devuelve los peligros nuevos (D-141). */
     private readonly watchNews: () => Promise<string[]> = () => Promise.resolve([]),
+    /** Charlas apuntadas para una fecha (D-143). */
+    private readonly talksOn: (date: string) => number = () => 0,
   ) {}
 
   private unlocked(): boolean {
@@ -56,6 +59,17 @@ export class Notifier {
     this.platform.notify(APP, t('Toca apuntar lo ingresado y lo gastado el mes pasado.'))
   }
 
+  /** El día antes de una charla apuntada desde Noticias. */
+  checkTalks(): void {
+    if (!this.unlocked()) return
+    const today = todayIn(this.vault.data.getProfile().timeZone, this.now())
+    if (this.talksDay === today) return
+    this.talksDay = today
+    const n = this.talksOn(shiftDate(today, 1))
+    if (n > 0)
+      this.platform.notify(APP, tn(n, 'Mañana tienes {n} charla.', 'Mañana tienes {n} charlas.'))
+  }
+
   /** Noticias marcadas como peligro. Sin este aviso no se mira nada en segundo plano. */
   async checkNews(): Promise<void> {
     if (!this.unlocked() || !this.vault.data.getNotifySettings().news) return
@@ -70,6 +84,7 @@ export class Notifier {
   check(): void {
     this.checkTasks()
     this.checkMonth()
+    this.checkTalks()
   }
 
   start(): void {

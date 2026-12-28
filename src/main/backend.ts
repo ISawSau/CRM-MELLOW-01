@@ -20,11 +20,11 @@ export interface BackendOptions {
   hostname: string
   /** Envía un evento a la interfaz. */
   emit: <E extends IpcEvent>(event: E, payload: IpcEvents[E]) => void
-  /** Servidores falsos de Google y del BCE: solo en desarrollo y tests. */
+  /** Servidores falsos: solo en desarrollo y tests. null: no se sale a la red. */
   testUrls?: {
     google?: string | undefined
-    ecb?: string | undefined
-    news?: string | undefined
+    ecb?: string | null | undefined
+    news?: string | null | undefined
   }
   /**
    * API de la última versión de GitHub (D-114). Sin indicar, la oficial; null la
@@ -99,11 +99,11 @@ export function createBackend(o: BackendOptions): Backend {
   const books = new BooksService(vault, { onChange: () => emit('books:changed', null) })
   const news = new NewsService(vault, {
     onChange: () => emit('news:changed', null),
-    baseUrl: urls.news ?? (platform.isPackaged() ? undefined : null),
+    baseUrl: urls.news !== undefined ? urls.news : platform.isPackaged() ? undefined : null,
   })
   const finance = new FinanceService(vault, {
     onChange: () => emit('finance:changed', null),
-    ecbUrl: urls.ecb ?? (platform.isPackaged() ? undefined : null),
+    ecbUrl: urls.ecb !== undefined ? urls.ecb : platform.isPackaged() ? undefined : null,
   })
   const sync = new SyncService(vault, {
     hostname: o.hostname,
@@ -141,6 +141,7 @@ export function createBackend(o: BackendOptions): Backend {
     () => finance.pending(),
     undefined,
     () => news.watch(),
+    (date) => news.talksOn(date),
   )
   const updates: UpdateService = new UpdateService(vault, {
     current: () => platform.version(),

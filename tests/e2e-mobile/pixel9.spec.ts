@@ -1,0 +1,164 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { spawn, type ChildProcess } from 'node:child_process'
+import type { Server } from 'node:http'
+import { fakeNews } from '../support/fake-news'
+import { outside, ugly } from '../support/layout'
+
+/**
+ * El móvil del usuario (Google Pixel 9: 1080 × 2424 px, 412 × 923 en CSS) con Noticias y
+ * Finanzas llenas: nada se sale, se pisa, se corta ni queda pequeño para el dedo.
+ */
+const PORT = 17260
+const BASE = `http://127.0.0.1:${PORT}`
+const SHOTS = process.env['E2E_SHOTS']
+
+test.describe.configure({ mode: 'serial' })
+
+let engine: ChildProcess
+let context: BrowserContext
+let page: Page
+let server: Server
+const errors: string[] = []
+
+async function check(where: string) {
+  await page.waitForTimeout(300)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/p9-${where}.png` })
+  expect.soft(await outside(page), where).toEqual([])
+  expect.soft(await ugly(page, true), where).toEqual([])
+}
+
+async function openSection(id: string) {
+  if (!(await page.getByTestId(`nav-${id}`).isVisible()))
+    await page.getByTestId('mobile-menu').click()
+  await page.getByTestId(`nav-${id}`).click()
+}
+
+test.beforeAll(async ({ browser }) => {
+  const news = await fakeNews()
+  server = news.server
+  engine = spawn(process.execPath, ['tests/e2e-mobile/serve.mjs'], {
+    env: { ...process.env, CRM_MOBILE_PORT: String(PORT), CRM_TEST_NEWS_URL: news.url },
+    stdio: 'inherit',
+  })
+  await expect
+    .poll(
+      () =>
+        fetch(BASE)
+          .then(() => true)
+          .catch(() => false),
+      { timeout: 20_000 },
+    )
+    .toBe(true)
+  context = await browser.newContext({
+    ...test.info().project.use,
+    baseURL: BASE,
+    viewport: { width: 412, height: 923 },
+    deviceScaleFactor: 2.625,
+  })
+  await context.addCookies([{ name: 'crm', value: 'e2e-secreto', url: BASE }])
+  page = await context.newPage()
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('pageerror', (e) => errors.push(e.message))
+})
+
+test.afterAll(async () => {
+  await context?.close()
+  engine?.kill()
+  server?.close()
+})
+
+test('bóveda nueva y la pantalla de contraseña', async () => {
+  await page.goto('/')
+  await check('00-bienvenida')
+  await page.getByTestId('welcome-create').click()
+  await page.getByTestId('create-password').fill('contraseña de prueba')
+  await page.getByTestId('create-confirm').fill('contraseña de prueba')
+  await check('01-crear')
+  await page.getByTestId('create-submit').click()
+  await page.getByTestId('recovery-saved').check({ timeout: 30_000 })
+  await check('02-recuperacion')
+  await page.getByTestId('recovery-continue').click()
+  await expect(page.getByTestId('shell')).toBeVisible()
+})
+
+test('Noticias: todas las pestañas y sus diálogos', async () => {
+  await openSection('noticias')
+  const items = page.getByTestId('news-item')
+  await expect(items.first()).toBeVisible({ timeout: 20_000 })
+  await check('10-economia')
+  await items.nth(2).getByTestId('news-mark').click()
+  await page.getByTestId('mark-all').click()
+  await check('11-marca')
+  await page.keyboard.press('Escape')
+  await page.getByTestId('news-tab-politica').click()
+  await items.first().getByTestId('news-others').click()
+  await check('12-politica')
+  await items.first().getByTestId('news-star').click()
+  await page.getByTestId('news-tab-austriaca').click()
+  await check('13-austriaca')
+  await page.getByTestId('news-talk').click()
+  await check('14-charla')
+  await page.keyboard.press('Escape')
+  await page.getByTestId('news-topic').selectOption('autores')
+  await check('15-autores')
+  await page.getByRole('button', { name: 'Philipp Bagus' }).click()
+  await expect(page.getByTestId('author')).toContainText('Dinero, crédito bancario')
+  await check('16-autor')
+  await page.getByTestId('news-tab-seguidos').click()
+  await page.getByTestId('follow-text').fill('autónomos')
+  await page.getByTestId('follow-add').click()
+  await expect(items).toHaveCount(1)
+  await check('17-seguidos')
+  await page.getByTestId('news-tab-guardadas').click()
+  await check('18-guardadas')
+  await page.getByText('Fuentes, marcas y cuánto se guarda').click()
+  await check('19-fuentes')
+})
+
+test('Finanzas: mes, alta, historial y ajustes', async () => {
+  await openSection('finanzas')
+  await page.getByTestId('finance-add').click()
+  await check('20-movimiento')
+  await page.getByTestId('mov-type-ingreso').click()
+  await page.getByTestId('mov-amount').fill('123.456,78')
+  await page.getByTestId('mov-concept').fill('Un concepto bastante largo para ver cómo se parte')
+  await page.getByTestId('mov-save').click()
+  await expect(page.getByTestId('movement')).toHaveCount(1)
+  await check('21-mes')
+  await page.getByTestId('finance-tab-historial').click()
+  await check('22-historial')
+  await page.getByTestId('finance-tab-ajustes').click()
+  await page.getByTestId('finance-add-fixed').click()
+  await check('23-ajustes')
+})
+
+test('Inicio, el menú y las demás secciones', async () => {
+  await openSection('inicio')
+  await check('30-inicio')
+  await page.getByTestId('mobile-menu').click()
+  await check('31-menu')
+  await page.keyboard.press('Escape')
+  for (const id of ['biblioteca', 'tareas', 'notas', 'contactos', 'papelera', 'ajustes']) {
+    await openSection(id)
+    await check(`32-${id}`)
+  }
+  // Los ajustes enteros, pantalla a pantalla.
+  const main = page.locator('main')
+  for (let i = 1; i < 8; i++) {
+    const more = await main.evaluate((m, i) => {
+      const s = [m, ...m.querySelectorAll('*')].find(
+        (e) =>
+          e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY),
+      )
+      if (!s) return false
+      s.scrollTop = i * 700
+      return s.scrollTop >= i * 700 - 1
+    }, i)
+    await check(`33-ajustes-${i}`)
+    if (!more) break
+  }
+})
+
+test('sin errores en la consola', () => {
+  expect(errors).toEqual([])
+})

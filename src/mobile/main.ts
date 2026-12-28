@@ -106,6 +106,8 @@ async function main(): Promise<void> {
       ? {
           testUrls: {
             google: process.env['CRM_TEST_GOOGLE_URL'],
+            ecb: process.env['CRM_TEST_ECB_URL'] ?? null,
+            news: process.env['CRM_TEST_NEWS_URL'] ?? null,
           },
         }
       : {}),

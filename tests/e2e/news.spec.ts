@@ -78,7 +78,7 @@ test('filtrar por nivel y tema, y apagar un medio', async () => {
   await page.getByTestId('news-topic').selectOption('metales')
   await expect(items).toHaveCount(1)
   await page.getByTestId('news-topic').selectOption('')
-  await page.getByText('Fuentes y cómo se marcan').click()
+  await page.getByText('Fuentes, marcas y cuánto se guarda').click()
   await page.getByTestId('news-source-investing').click()
   await expect(items).toHaveCount(1)
 })
@@ -98,6 +98,57 @@ test('política por ámbito y escuela austriaca con charlas', async () => {
     await page.screenshot({ path: join(process.env['E2E_SHOTS'], '76-austriaca.png') })
   await page.getByTestId('news-topic').selectOption('charla')
   await expect(items).toHaveCount(1)
+})
+
+test('guardar, cambiar una marca, seguir un tema y apuntar una charla (D-143)', async () => {
+  const items = page.getByTestId('news-item')
+  await page.getByTestId('news-tab-politica').click()
+  await items.first().getByTestId('news-star').click()
+  await items.first().getByTestId('news-mark').click()
+  await page.getByTestId('mark-neutral').click()
+  await page.getByTestId('mark-all').click()
+  await page.getByTestId('mark-text').fill('apuja els')
+  await page.getByTestId('mark-save').click()
+  await expect(items.first()).toHaveAttribute('data-level', 'neutral')
+  await expect(items.first()).toContainText('La has marcado tú.')
+  await expect(page.getByTestId('news-my-mark')).toContainText('«apuja els»')
+
+  await page.getByTestId('news-tab-guardadas').click()
+  await expect(items).toHaveCount(1)
+  await page.getByTestId('news-note').fill('mirar en enero')
+  await page.getByTestId('news-note').blur()
+
+  await page.getByTestId('news-tab-seguidos').click()
+  await page.getByTestId('follow-text').fill('impostos')
+  await page.getByTestId('follow-add').click()
+  await expect(page.getByTestId('follow')).toContainText('impostos')
+  await expect(items).toHaveCount(1)
+  await page.getByTestId('news-tab-guardadas').click()
+  await expect(page.getByTestId('news-note')).toHaveValue('mirar en enero')
+
+  await page.getByTestId('news-tab-austriaca').click()
+  await page.getByTestId('news-talk').click()
+  await page.getByTestId('talk-date').fill('2030-01-15')
+  await page.getByTestId('talk-save').click()
+  await expect(page.getByTestId('record-panel')).toContainText('Charla en Barcelona')
+  await page.keyboard.press('Escape')
+})
+
+test('autores e Inicio con lo importante de hoy', async () => {
+  await page.getByTestId('nav-noticias').click()
+  await page.getByTestId('news-tab-austriaca').click()
+  await page.getByTestId('news-topic').selectOption('autores')
+  await page.getByTestId('author-name').fill('María Blanco')
+  await page.getByTestId('author-add').click()
+  await page.getByRole('button', { name: 'María Blanco', exact: true }).click()
+  await expect(page.getByTestId('author')).toContainText('Aún no tienes ningún libro suyo')
+  await page.getByTestId('author-back').click()
+  await page.getByTestId('nav-inicio').click()
+  await expect(page.getByTestId('home-news').getByRole('listitem').first()).toContainText(
+    'La Reserva Federal baja los tipos de interés',
+  )
+  if (process.env['E2E_SHOTS'])
+    await page.screenshot({ path: join(process.env['E2E_SHOTS'], '77-inicio-noticias.png') })
 })
 
 test('el aviso de peligro se apaga en Ajustes', async () => {

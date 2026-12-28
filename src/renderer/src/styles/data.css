@@ -1966,7 +1966,7 @@ img.ProseMirror-separator {
 
 .collection-form {
   display: grid;
-  grid-template-columns: minmax(140px, 2fr) minmax(140px, 2fr) minmax(150px, 1.6fr) 64px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--space-3);
   align-items: end;
 }

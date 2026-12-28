@@ -3,6 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { EN } from '@shared/i18n/en'
 import {
   classify,
+  followsOf,
+  groupStories,
+  markFor,
+  matchedText,
+  mentions,
+  morningNews,
+  type NewsRow,
   NEWS_REASONS,
   placeNews,
   newsTopic,
@@ -249,7 +256,7 @@ describe('servicio de noticias', () => {
   it('un medio apagado ni se pide ni se enseña; las antiguas se borran', async () => {
     const { vault, news, urls, setNow } = await setup()
     await news.refresh()
-    news.setSettings({ off: ['investing'] })
+    news.setSettings({ ...news.settings(), off: ['investing'] })
     expect(news.list().items.every((i) => i.source === 'fed')).toBe(true)
     urls.length = 0
     setNow('2027-03-01T10:00:00Z')
@@ -435,5 +442,240 @@ describe('libros y canales sin cambios (D-142)', () => {
     // Los libros no caducan a los 60 días.
     expect(titles()).toEqual(all)
     expect(news.list().failed).toEqual([])
+  })
+})
+
+describe('noticias a tu manera (D-143)', () => {
+  const row = (o: Partial<NewsRow>): NewsRow => ({
+    id: 'a',
+    source: 'ara',
+    title: '',
+    url: 'https://a.example/',
+    publishedAt: '2026-12-27T10:00:00.000Z',
+    decision: null,
+    section: 'politica',
+    topic: null,
+    scope: 'espana',
+    type: null,
+    level: 'neutral',
+    reason: null,
+    maybe: false,
+    mine: false,
+    saved: false,
+    follows: [],
+    others: [],
+    ...o,
+  })
+
+  it('temas seguidos: todas las palabras, sin plurales ni acentos', () => {
+    const f = ['autónomos', 'cuota autónomos', 'Shopify']
+    expect(followsOf('El autónomo pagará más', f)).toEqual(['autónomos'])
+    expect(followsOf('Sube la cuota de los autónomos', f)).toEqual(['autónomos', 'cuota autónomos'])
+    expect(followsOf('Nada que ver', f)).toEqual([])
+  })
+
+  it('una marca vale para una noticia o para todas las que digan algo', () => {
+    const marks = [
+      { id: null, text: 'tope a los alquileres', level: 'neutral' as const },
+      { id: 'b', text: null, level: 'favorable' as const },
+    ]
+    expect(markFor({ id: 'a', title: 'Illa y el TOPE a los alquileres' }, marks)).toBe('neutral')
+    expect(markFor({ id: 'b', title: 'El tope a los alquileres' }, marks)).toBe('favorable')
+    expect(markFor({ id: 'c', title: 'Otra cosa' }, marks)).toBeNull()
+    expect(matchedText('Aprueban un tope a los precios de la luz')).toContain('tope a los precios')
+    expect(matchedText('El BCE bajó los tipos')).toContain('los tipos'.slice(0, 3))
+  })
+
+  it('junta la misma historia de varios medios y conserva la marca más grave', () => {
+    const list = groupStories([
+      row({ id: '1', source: 'ara', title: 'El BOE publica els decrets per apujar les pensions' }),
+      row({
+        id: '2',
+        source: 'expansion',
+        title: 'La Fed recorta los tipos de interés por sorpresa',
+        level: 'neutral',
+      }),
+      row({
+        id: '3',
+        source: 'investing',
+        title: 'Por sorpresa, la Fed recorta sus tipos de interés',
+        level: 'peligro',
+        reason: 'bajan-tipos',
+      }),
+      row({ id: '4', source: 'expansion', title: 'La Fed recorta los tipos de interés otra vez' }),
+    ])
+    expect(list.map((n) => [n.id, n.others.map((o) => o.id), n.level])).toEqual([
+      ['1', [], 'neutral'],
+      ['2', ['3'], 'peligro'],
+      ['4', [], 'neutral'],
+    ])
+  })
+
+  it('el resumen de hoy: primero lo rojo, y solo de las últimas 24 horas', () => {
+    const now = Date.parse('2026-12-27T12:00:00Z')
+    const list = morningNews(
+      [
+        row({ id: 'n' }),
+        row({ id: 'v', level: 'favorable' }),
+        row({ id: 'a', level: 'atencion' }),
+        row({ id: 'r', level: 'peligro', publishedAt: '2026-12-27T01:00:00.000Z' }),
+        row({ id: 'viejo', level: 'peligro', publishedAt: '2026-12-25T01:00:00.000Z' }),
+        row({ id: 'sigo', follows: ['vivienda'] }),
+        row({ id: 'opinion', level: 'peligro', section: 'austriaca' }),
+      ],
+      now,
+    )
+    expect(list.map((n) => n.id)).toEqual(['r', 'a', 'v', 'sigo'])
+  })
+
+  it('a quién nombra un titular', () => {
+    expect(mentions('Jesús Huerta de Soto', 'Homenaje a Huerta de Soto')).toBe(true)
+    expect(mentions('Thomas E. Woods', 'Tiger Woods gana otra vez')).toBe(false)
+    expect(mentions('María Blanco Gómez', 'Entrevista a Blanco Gómez')).toBe(true)
+  })
+
+  async function setup() {
+    const vault = new VaultService({ kdf: TEST_KDF })
+    vaults.push(vault)
+    await vault.create(tempDir(), 'Boveda', 'contraseña de prueba')
+    let now = new Date('2026-12-27T10:00:00Z')
+    let feed = ''
+    const news = new NewsService(vault, {
+      now: () => now,
+      http: (input) => {
+        const u = String(input)
+        return Promise.resolve(
+          new Response(
+            u.includes('openlibrary')
+              ? JSON.stringify({
+                  docs: [
+                    {
+                      key: '/works/OL1W',
+                      title: 'Socialismo',
+                      first_publish_year: 1992,
+                      author_name: ['Jesús Huerta de Soto'],
+                    },
+                    { key: '/works/OL2W', title: 'Otro', author_name: ['Otra Persona'] },
+                  ],
+                })
+              : u.includes('news_14')
+                ? feed
+                : '',
+          ),
+        )
+      },
+    })
+    return {
+      vault,
+      news,
+      setNow: (s: string) => (now = new Date(s)),
+      setFeed: (...x: [string, string][]) =>
+        (feed = x
+          .map(([title, date], i) =>
+            item(title, `https://es.investing.com/${title.length}-${i}`, date),
+          )
+          .join('')),
+    }
+  }
+
+  it('guardar con nota: no caduca, y se quita', async () => {
+    const { news, setNow, setFeed } = await setup()
+    setFeed(['La inflación sube al 4 %', '2026-12-26 10:00:00'])
+    await news.refresh()
+    const id = news.list().items.find((i) => i.source === 'investing')!.id
+    news.save(id, 'para el artículo')
+    expect(news.list().items.find((i) => i.id === id)?.saved).toBe(true)
+    setFeed()
+    // 30 días de serie.
+    setNow('2027-01-24T10:00:00Z')
+    await news.refresh(true)
+    expect(news.list().items.some((i) => i.id === id)).toBe(true)
+    setNow('2027-01-27T10:00:00Z')
+    await news.refresh(true)
+    expect(news.list().items.some((i) => i.id === id)).toBe(false)
+    expect(news.list().saved).toMatchObject([{ id, note: 'para el artículo', level: 'atencion' }])
+    news.save(id, 'otra nota')
+    expect(news.list().saved[0]?.note).toBe('otra nota')
+    news.unsave(id)
+    expect(news.list().saved).toEqual([])
+    expect(() => news.save(id, '')).toThrow()
+  })
+
+  it('un tema seguido enseña lo que no saldría y conserva su historia', async () => {
+    const { news, setNow, setFeed } = await setup()
+    news.setSettings({ ...news.settings(), follows: ['Shopify'], keepDays: 7 })
+    setFeed(
+      ['Shopify estrena una herramienta', '2026-12-26 10:00:00'],
+      ['Un titular sin interés', '2026-12-26 10:00:00'],
+      ['El oro sube', '2026-12-26 10:00:00'],
+    )
+    await news.refresh()
+    const get = () =>
+      news.list().items.flatMap((i) => (i.source === 'investing' ? [[i.title, i.section]] : []))
+    expect(get()).toEqual(
+      expect.arrayContaining([
+        ['Shopify estrena una herramienta', null],
+        ['El oro sube', 'economia'],
+      ]),
+    )
+    expect(get()).toHaveLength(2)
+    setFeed()
+    setNow('2027-03-01T10:00:00Z')
+    await news.refresh(true)
+    expect(get()).toEqual([['Shopify estrena una herramienta', null]])
+  })
+
+  it('una marca quitada tampoco avisa', async () => {
+    const { news, setFeed } = await setup()
+    news.setSettings({
+      ...news.settings(),
+      marks: [{ id: null, text: 'rescate bancario', level: 'neutral' }],
+    })
+    setFeed(['Rescate bancario en Italia', '2026-12-27 09:00:00'])
+    expect(await news.watch()).toEqual([])
+    expect(news.list().items[0]).toMatchObject({ level: 'neutral', mine: true })
+  })
+
+  it('una charla va a Tareas y avisa el día antes', async () => {
+    const { vault, news, setFeed } = await setup()
+    setFeed(['La escuela austriaca, a debate en Barcelona', '2026-12-26 10:00:00'])
+    await news.refresh()
+    const n = news.list().items.find((i) => i.type === 'charla')!
+    const id = news.addTalk(n.id, 'Debate en Barcelona', '2027-01-15')
+    expect(vault.data.get(id).title).toBe('Debate en Barcelona')
+    expect(news.talksOn('2027-01-15')).toBe(1)
+    expect(news.talksOn('2027-01-16')).toBe(0)
+    const sent: string[] = []
+    const platform = { notify: (_: string, b: string) => sent.push(b) } as unknown as Platform
+    const notifier = new Notifier(
+      vault,
+      platform,
+      undefined,
+      () => new Date('2027-01-14T09:00:00Z'),
+      undefined,
+      (d) => news.talksOn(d),
+    )
+    notifier.checkTalks()
+    notifier.checkTalks()
+    expect(sent).toEqual(['Mañana tienes 1 charla.'])
+    vault.data.trash([id])
+    expect(news.talksOn('2027-01-15')).toBe(0)
+  })
+
+  it('la ficha de un autor: lo que tienes y sus libros', async () => {
+    const { vault, news } = await setup()
+    const autor = vault.data.listFields('libro').find((f) => f.key === 'autor')!.id
+    vault.data.create('libro', { [autor]: 'Huerta de Soto, Jesús' }, { title: 'Socialismo' })
+    vault.data.create('libro', { [autor]: 'Otra persona' }, { title: 'Novela' })
+    const a = await news.author('Jesús Huerta de Soto')
+    expect(a.owned.map((b) => b.title)).toEqual(['Socialismo'])
+    expect(a.works).toEqual([
+      {
+        title: 'Socialismo',
+        year: 1992,
+        url: 'https://openlibrary.org/works/OL1W',
+        owned: true,
+      },
+    ])
   })
 })

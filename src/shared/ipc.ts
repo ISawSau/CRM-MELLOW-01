@@ -29,7 +29,7 @@ import {
   type MonthDetail,
   type Movement,
 } from './finance'
-import { newsSettingsSchema, type NewsList, type NewsSettings } from './news'
+import { newsSettingsSchema, type AuthorInfo, type NewsList, type NewsSettings } from './news'
 import {
   bookProgressSchema,
   readerPrefsSchema,
@@ -169,6 +169,8 @@ export interface AppInfo {
 }
 
 const readerDevice = z.enum(['escritorio', 'movil'])
+
+const newsId = z.string().regex(/^[0-9a-f]{32}$/)
 
 export const ipcSchemas = {
   'app:info': z.void(),
@@ -371,6 +373,14 @@ export const ipcSchemas = {
   'news:list': z.void(),
   'news:refresh': z.object({ force: z.boolean() }),
   'news:setSettings': newsSettingsSchema,
+  'news:save': z.object({ id: newsId, note: z.string().trim().max(2000) }),
+  'news:unsave': z.object({ id: newsId }),
+  'news:addTalk': z.object({
+    id: newsId,
+    title: z.string().trim().min(1).max(300),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }),
+  'news:author': z.object({ name: z.string().trim().min(2).max(60) }),
   'finance:summary': z.object({ scope: z.enum(SCOPES).nullable().default(null) }),
   'finance:month': z.object({
     month: monthSchema,
@@ -507,6 +517,11 @@ export interface IpcOutputs {
   'news:list': NewsList
   'news:refresh': void
   'news:setSettings': NewsSettings
+  'news:save': void
+  'news:unsave': void
+  /** Id de la tarea creada. */
+  'news:addTalk': string
+  'news:author': AuthorInfo
   'finance:summary': FinanceSummary
   'finance:month': MonthDetail
   'finance:save': Movement

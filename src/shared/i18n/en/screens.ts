@@ -45,7 +45,7 @@ export const screens: Record<string, string> = {
   'Guardar contraseña y desbloquear': 'Save password and unlock',
   desbloquear: 'unlock',
   '01 · empezar': '01 · get started',
-  'Todo tu trabajo,': 'All your work,',
+  'Tus libros y tu día a día,': 'Your books and your day,',
   'en una carpeta.': 'in one folder.',
   'La bóveda es la carpeta donde se guardan tus datos, cifrados. Puedes copiarla a otro ordenador o a un USB y seguir trabajando allí.':
     'The vault is the folder where your data is stored, encrypted. You can copy it to another computer or a USB drive and keep working there.',

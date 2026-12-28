@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { makeEpub, makePdf } from '../support/books'
+import { outside } from '../support/layout'
 
 /**
  * Todas las pantallas caben en un móvil estrecho (360 px, D-134): cada sección, la ficha de
@@ -27,57 +28,10 @@ const shot = async (name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` })
 }
 
-/** Lo visible que se sale de la pantalla o del margen de la página. */
-async function outside(): Promise<string[]> {
-  return page.evaluate(() => {
-    const out: string[] = []
-    const W = window.innerWidth
-    const name = (e: HTMLElement) =>
-      `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]} «${(e.textContent ?? '').trim().slice(0, 24)}»`
-    const shown = (e: HTMLElement) => {
-      const r = e.getBoundingClientRect()
-      const s = getComputedStyle(e)
-      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
-    }
-    // Lo que va en algo que se desplaza a lo ancho puede salirse; salvo si antes hay una
-    // capa fija (un diálogo dentro de la ficha): esa tiene que caber en la pantalla.
-    const scrolls = (e: HTMLElement, stop: HTMLElement | null) => {
-      for (let p = e.parentElement; p && p !== stop; p = p.parentElement) {
-        const s = getComputedStyle(p)
-        if (s.position === 'fixed') return false
-        if (/auto|scroll/.test(s.overflowX)) return true
-      }
-      return false
-    }
-    const controls = 'button, a, input, select, textarea, [role="button"], h1, h2, h3, p, label'
-    for (const e of document.querySelectorAll<HTMLElement>(controls)) {
-      if (!shown(e)) continue
-      const r = e.getBoundingClientRect()
-      if ((r.right > W + 1 || r.left < -1) && !scrolls(e, null))
-        out.push(`fuera de la pantalla: ${name(e)} ${Math.round(r.left)}→${Math.round(r.right)}`)
-    }
-    // Dentro de la página, nada pasa de su margen derecho.
-    const pg = document.querySelector<HTMLElement>('.page')
-    if (pg) {
-      const right =
-        pg.getBoundingClientRect().right - parseFloat(getComputedStyle(pg).paddingRight) + 1
-      for (const e of pg.querySelectorAll<HTMLElement>('*')) {
-        if (!shown(e) || getComputedStyle(e).position === 'fixed') continue
-        const r = e.getBoundingClientRect()
-        if (r.right > right && !scrolls(e, pg))
-          out.push(`pasa del margen: ${name(e)} acaba en ${Math.round(r.right)}`)
-      }
-    }
-    if (document.documentElement.scrollWidth > W + 1)
-      out.push(`la página mide ${document.documentElement.scrollWidth} de ancho`)
-    return [...new Set(out)].slice(0, 6)
-  })
-}
-
 async function check(where: string) {
   await page.waitForTimeout(400)
   await shot(where)
-  expect(await outside(), where).toEqual([])
+  expect(await outside(page), where).toEqual([])
 }
 
 async function openSection(id: string) {

@@ -1,3 +1,15 @@
+## Novedades de la 0.26.0 · Noticias a tu manera
+
+- **Lo importante de hoy, en Inicio:** las noticias clave de las últimas 24 horas, primero lo rojo.
+- **Guarda noticias** con la estrella y añade una nota. No caducan y pasan a tus otros equipos.
+- **¿Una marca no te convence?** Púlsala y cámbiala, solo en esa noticia o en todas las que digan lo mismo.
+- **Sigue un tema** («vivienda», «autónomos»…) y verás toda su historia.
+- **Compara medios:** si varios cuentan lo mismo, sale una vez y puedes ver los titulares juntos.
+- **Autores:** qué libros tienes de cada uno, todos los que ha escrito y sus vídeos y artículos.
+- **Charlas a Tareas,** con un aviso el día antes.
+- **Las noticias se guardan 30 días** y puedes elegir entre 7 y 180.
+- **Repaso de la interfaz** en el ordenador y en el móvil: textos cortados, botones partidos y un formulario que se salía.
+
 ## Novedades de la 0.25.0 · Política y escuela austriaca
 
 - **Noticias, en tres pestañas:** Economía, Política y Escuela austriaca.
