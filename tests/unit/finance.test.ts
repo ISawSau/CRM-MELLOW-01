@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { fixedDate, monthsToGoal, pendingMonth, percentOf, type Movement } from '@shared/finance'
+import {
+  chargesIn,
+  nextCharge,
+  savingsInflation,
+  fixedDate,
+  monthsToGoal,
+  pendingMonth,
+  percentOf,
+  type Movement,
+} from '@shared/finance'
 import { FinanceService } from '../../src/main/finance/finance-service'
 import { convertCents, parseEcbXml } from '../../src/main/finance/fx'
 import { Notifier } from '../../src/main/notifier'
@@ -183,5 +192,117 @@ describe('finanzas (D-138)', () => {
     expect(pendingMonth('2026-01-10', { remind: true, remindDay: 1 }, '2025-12', () => false)).toBe(
       '2025-12',
     )
+  })
+
+  it('suscripciones: próximo cobro, coste al año y aviso', async () => {
+    expect(nextCharge('2026-01-31', 'mensual', '2026-02-10')).toBe('2026-02-28')
+    expect(nextCharge('2026-01-31', 'mensual', '2026-03-01')).toBe('2026-03-31')
+    expect(nextCharge('2024-02-29', 'anual', '2026-01-01')).toBe('2026-02-28')
+    expect(nextCharge('2026-12-20', 'trimestral', '2026-06-15')).toBe('2026-06-20')
+    expect(nextCharge('2026-06-15', 'semanal', '2026-06-15')).toBe('2026-06-15')
+    expect(chargesIn('2026-06-01', 'semanal', '2026-06')).toHaveLength(5)
+    const { vault, finance, setNow } = await setup()
+    const sub = {
+      id: 'suscripcion-1',
+      name: 'Editor',
+      amount: 1000,
+      currency: 'EUR',
+      period: 'mensual' as const,
+      anchor: '2026-01-20',
+      scope: 'llc' as const,
+      category: 'Herramientas',
+      notifyDays: 3,
+      active: true,
+    }
+    finance.saveSubscription(sub)
+    finance.saveSubscription({ ...sub, id: 'suscripcion-2', period: 'anual', active: false })
+    expect(finance.subscriptions()).toMatchObject({
+      yearly: 12_000,
+      items: [{ next: '2026-06-20', yearly: 12_000 }, { active: false }],
+    })
+    const sent: string[] = []
+    const platform = { notify: (_: string, b: string) => sent.push(b) } as unknown as Platform
+    const notifier = new Notifier(vault, platform, undefined, undefined, undefined, undefined, () =>
+      finance.renewals(),
+    )
+    notifier.checkRenewals()
+    expect(sent).toEqual([])
+    // El cobro aún no ha llegado: no se propone como gasto.
+    expect(finance.month('2026-06').pendingFixed).toBe(0)
+    setNow('2026-06-18T10:00:00Z')
+    notifier.checkRenewals()
+    notifier.checkRenewals()
+    expect(sent).toEqual(['1 suscripción se renueva pronto. Mírala en Finanzas.'])
+    setNow('2026-06-21T10:00:00Z')
+    expect(finance.addFixed('2026-06')).toBe(1)
+    expect(finance.addFixed('2026-06')).toBe(0)
+    expect(finance.month('2026-06').movements).toMatchObject([
+      { concept: 'Editor', amount: 1000, date: '2026-06-20' },
+    ])
+    finance.removeSubscription('suscripcion-1')
+    expect(finance.subscriptions().items).toHaveLength(1)
+  })
+
+  it('extracto: no duplica, avisa de lo parecido y aprende la categoría', async () => {
+    const { finance, mov } = await setup()
+    finance.save(mov({ concept: 'Bar Pepe', category: 'Caprichos', amount: 500 }))
+    const rows = [
+      { date: '2026-06-10', concept: 'COMPRA TARJ. BAR PEPE', amount: -500, currency: null },
+      { date: '2026-06-11', concept: 'Café', amount: -150, currency: null },
+      { date: '2026-06-11', concept: 'Café', amount: -150, currency: null },
+      { date: '2026-06-12', concept: 'Cobro', amount: 90_000, currency: 'EUR' },
+    ]
+    const p = finance.previewImport(rows, 'llc')
+    expect(p.map((x) => [x.similar, x.known, x.movement.type, x.movement.category])).toEqual([
+      [true, false, 'gasto', 'Caprichos'],
+      [false, false, 'gasto', 'Comida'],
+      [false, false, 'gasto', 'Comida'],
+      [false, false, 'ingreso', ''],
+    ])
+    // Dos cafés iguales el mismo día son dos.
+    expect(finance.importMovements(p.slice(1).map((x) => x.movement))).toBe(3)
+    expect(finance.month('2026-06', 'llc').totals).toMatchObject({ income: 90_000, expense: 300 })
+    // El mismo extracto otra vez: ya está todo.
+    expect(finance.previewImport(rows, 'llc').map((x) => x.known)).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ])
+  })
+
+  it('poder de compra del ahorro, con lo sacado de lo más antiguo', () => {
+    const index = new Map([
+      ['2025-01', 100],
+      ['2025-06', 105],
+      ['2026-01', 110],
+    ])
+    expect(
+      savingsInflation(
+        [
+          { month: '2025-01', saved: 100_000 },
+          { month: '2025-06', saved: 50_000 },
+          { month: '2026-01', saved: 20_000 },
+        ],
+        index,
+      ),
+    ).toEqual({
+      saved: 170_000,
+      // 100.000·(1 − 100/110) + 50.000·(1 − 105/110)
+      lost: 11_364,
+      rate: 10,
+      nextYear: 154_545,
+      month: '2026-01',
+    })
+    expect(
+      savingsInflation(
+        [
+          { month: '2025-01', saved: 100_000 },
+          { month: '2025-06', saved: -100_000 },
+        ],
+        index,
+      ),
+    ).toMatchObject({ saved: 0, lost: 0 })
+    expect(savingsInflation([], new Map())).toBeNull()
   })
 })

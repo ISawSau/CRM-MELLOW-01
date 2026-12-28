@@ -77,12 +77,25 @@ export function FinanceSettingsTab({
             data-testid="finance-goal-amount"
           />
         </label>
+        <label className="fin-field">
+          <span>{t('Inflación con la que se mide')}</span>
+          <select
+            className="input"
+            value={settings.inflation}
+            onChange={(e) =>
+              void save({ inflation: e.target.value as FinanceSettings['inflation'] })
+            }
+          >
+            <option value="ES">{t('España')}</option>
+            <option value="EA">{t('Zona euro')}</option>
+          </select>
+        </label>
       </section>
 
       <section>
         <h2 className="panel-subtitle">{t('Lo que se repite cada mes')}</h2>
         <p className="hint">
-          {t('Alquiler, cuotas, suscripciones… Luego se añaden a cada mes de un toque.')}
+          {t('Alquiler, nómina, cuotas… Luego se añaden a cada mes de un toque.')}
         </p>
         <ul className="fin-fixed">
           {settings.fixed.map((f) => (

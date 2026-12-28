@@ -51,6 +51,8 @@ export const financeSettingsSchema = z.object({
     .object({ name: z.string().trim().max(80), amount: cents.nullable() })
     .default({ name: '', amount: null }),
   fixed: z.array(fixedSchema).max(60).default([]),
+  /** De dónde es la inflación con la que se mide el ahorro. */
+  inflation: z.enum(['ES', 'EA']).default('ES'),
   /** Aviso para apuntar el mes que acaba, y a partir de qué día del mes siguiente. */
   remind: z.boolean().default(true),
   remindDay: z.number().int().min(1).max(28).default(1),
@@ -97,7 +99,7 @@ export interface MonthDetail {
   target: number
   /** Repasado: ya no se avisa de este mes. */
   done: boolean
-  /** Fijos que aún no están en este mes. */
+  /** Fijos y suscripciones que aún no están en este mes. */
   pendingFixed: number
 }
 
@@ -107,6 +109,8 @@ export interface FinanceSummary {
   months: MonthTotals[]
   /** Ahorrado en total. */
   savedTotal: number
+  /** Lo que ha perdido el ahorro por la inflación (null: aún no hay datos). */
+  inflation: SavingsInflation | null
   /** Hay importes sin tipo de cambio: no están sumados. */
   missingRates: boolean
   /** Mes por repasar (el anterior), o null. */
@@ -169,4 +173,152 @@ export function monthsToGoal(
   if (last.length < 2) return null
   const pace = last.reduce((n, m) => n + m.saved, 0) / last.length
   return pace > 0 ? Math.ceil((goal - saved) / pace) : null
+}
+
+/** Cada cuánto se paga una suscripción. */
+export const PERIODS = ['semanal', 'mensual', 'trimestral', 'semestral', 'anual'] as const
+export type Period = (typeof PERIODS)[number]
+
+export const subscriptionSchema = z.object({
+  id,
+  name: z.string().trim().min(1).max(100),
+  amount: cents,
+  currency,
+  period: z.enum(PERIODS),
+  /** Un día en que se cobra (pasado o futuro): de ahí salen los demás. */
+  anchor: isoDate,
+  scope: z.enum(SCOPES),
+  category: z.string().trim().max(60),
+  /** Días de antelación del aviso; null: sin aviso. */
+  notifyDays: z.number().int().min(0).max(60).nullable(),
+  active: z.boolean(),
+})
+export type Subscription = z.infer<typeof subscriptionSchema>
+
+export interface SubscriptionRow extends Subscription {
+  /** Próximo cobro desde hoy (hoy incluido). */
+  next: string
+  /** Al año, en la moneda del perfil (null: falta el tipo de cambio). */
+  yearly: number | null
+}
+
+export interface SubscriptionList {
+  items: SubscriptionRow[]
+  /** Lo que cuestan al año las activas, en la moneda del perfil. */
+  yearly: number
+  missingRates: boolean
+}
+
+const PER_YEAR: Record<Period, number> = {
+  semanal: 52,
+  mensual: 12,
+  trimestral: 4,
+  semestral: 2,
+  anual: 1,
+}
+export const yearlyCents = (amount: number, period: Period) => amount * PER_YEAR[period]
+
+const MONTHS: Record<Exclude<Period, 'semanal'>, number> = {
+  mensual: 1,
+  trimestral: 3,
+  semestral: 6,
+  anual: 12,
+}
+
+/** El cobro número `n` desde el día de referencia. El 31 cae en el último de los meses cortos. */
+function occurrence(anchor: string, period: Period, n: number): string {
+  if (period === 'semanal') {
+    const at = new Date(`${anchor}T00:00:00Z`)
+    at.setUTCDate(at.getUTCDate() + n * 7)
+    return at.toISOString().slice(0, 10)
+  }
+  return fixedDate(shiftMonth(monthOf(anchor), n * MONTHS[period]), Number(anchor.slice(8, 10)))
+}
+
+/** Primer cobro en `from` o después. */
+export function nextCharge(anchor: string, period: Period, from: string): string {
+  const days = (Date.parse(from) - Date.parse(anchor)) / 86_400_000
+  const step = period === 'semanal' ? 7 : MONTHS[period] * 30.44
+  // Se empieza un poco antes de donde tocaría y se avanza: nunca son más de 3 pasos.
+  let n = Math.floor(days / step) - 1
+  while (occurrence(anchor, period, n) < from) n++
+  return occurrence(anchor, period, n)
+}
+
+/** Cobros de una suscripción dentro de un mes. */
+export function chargesIn(anchor: string, period: Period, month: string): string[] {
+  const out: string[] = []
+  let at = nextCharge(anchor, period, `${month}-01`)
+  while (monthOf(at) === month) {
+    out.push(at)
+    const day = new Date(`${at}T00:00:00Z`)
+    day.setUTCDate(day.getUTCDate() + 1)
+    at = nextCharge(anchor, period, day.toISOString().slice(0, 10))
+  }
+  return out
+}
+
+export interface SavingsInflation {
+  /** Ahorrado, en euros de cuando se apartó. */
+  saved: number
+  /** Lo que ha perdido de poder de compra desde entonces. */
+  lost: number
+  /** Inflación de los últimos 12 meses, en %. */
+  rate: number
+  /** Lo que comprará el ahorro dentro de un año si la inflación sigue igual. */
+  nextYear: number
+  /** Último mes con dato. */
+  month: string
+}
+
+/**
+ * Poder de compra del ahorro: lo apartado cada mes se compara con los precios de hoy. Lo que
+ * se saca se descuenta de lo más antiguo, que es lo que más ha perdido.
+ */
+export function savingsInflation(
+  months: readonly Pick<MonthTotals, 'month' | 'saved'>[],
+  index: ReadonlyMap<string, number>,
+): SavingsInflation | null {
+  const keys = [...index.keys()].sort()
+  const last = keys.at(-1)
+  if (!last) return null
+  const now = index.get(last)!
+  const before = index.get(shiftMonth(last, -12))
+  if (!before) return null
+  const lots: { month: string; left: number }[] = []
+  for (const m of [...months].sort((a, b) => (a.month < b.month ? -1 : 1))) {
+    if (m.saved > 0) lots.push({ month: m.month, left: m.saved })
+    let out = -Math.min(0, m.saved)
+    for (const l of lots) {
+      const x = Math.min(l.left, out)
+      l.left -= x
+      out -= x
+    }
+  }
+  let saved = 0
+  let worth = 0
+  for (const l of lots) {
+    saved += l.left
+    // De los meses sin dato (los últimos, o anteriores a la serie) no se inventa nada.
+    const then = index.get(l.month)
+    worth += then && l.month < last ? (l.left * then) / now : l.left
+  }
+  const rate = (now / before - 1) * 100
+  return {
+    saved,
+    lost: Math.round(saved - worth),
+    rate: Math.round(rate * 10) / 10,
+    nextYear: Math.round(saved / (1 + rate / 100)),
+    month: last,
+  }
+}
+
+/** Un movimiento del extracto, con lo que la app propone. */
+export const importRowSchema = movementSchema
+export interface ImportPreview {
+  movement: Movement
+  /** Ya se importó este mismo movimiento. */
+  known: boolean
+  /** Hay uno igual (mismo día e importe) apuntado a mano. */
+  similar: boolean
 }
