@@ -187,9 +187,13 @@ test('Inicio configurable: quitar, reordenar y restablecer', async () => {
   await page.getByTestId('nav-inicio').click()
   const home = page.getByTestId('page-inicio')
   const cells = home.locator('.home-item-cell')
+  await page.getByTestId('home-customize').click()
+  // Al personalizar salen todas; «Tu semana», fuera de aquí, solo el domingo y el lunes.
+  await expect(cells).toHaveCount(6)
+  await expect(cells.first()).toContainText('Tu semana')
+  await home.getByRole('button', { name: 'Quitar Tu semana (domingos y lunes)' }).click()
   await expect(cells).toHaveCount(5)
   await expect(cells.first()).toContainText('Lectura')
-  await page.getByTestId('home-customize').click()
   await home.getByRole('button', { name: 'Quitar Notas recientes y fijadas' }).click()
   await expect(home.getByTestId('home-notes')).toHaveCount(0)
   await expect(cells).toHaveCount(4)
@@ -208,7 +212,7 @@ test('Inicio configurable: quitar, reordenar y restablecer', async () => {
   await page.getByTestId('home-customize').click()
   await home.getByRole('button', { name: 'Restablecer Inicio' }).click()
   await expect(home.getByTestId('home-notes')).toHaveCount(1)
-  await expect(cells.first()).toContainText('Lectura')
+  await expect(cells.first()).toContainText('Tu semana')
   await page.getByTestId('home-customize').click()
 })
 
