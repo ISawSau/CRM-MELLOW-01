@@ -182,6 +182,18 @@ export const newsItems = sqliteTable(
   (t) => [index('news_items_date_idx').on(t.publishedAt)],
 )
 
+/** Noticias guardadas con la estrella (D-143): no caducan y sí se sincronizan. */
+export const savedNews = sqliteTable('saved_news', {
+  id: text('id').primaryKey(),
+  source: text('source').notNull(),
+  title: text('title').notNull(),
+  url: text('url').notNull(),
+  publishedAt: text('published_at').notNull(),
+  decision: text('decision'),
+  note: text('note').notNull(),
+  savedAt: text('saved_at').notNull(),
+})
+
 // --- Biblioteca (fase 15, D-123) -------------------------------------------------------
 
 /** Por dónde va cada libro (uno por registro de la entidad `libro`). */

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { NewsCard } from '../news/NewsCard'
 import { FinanceCard } from '../finance/FinanceCard'
 import { ReadingCard } from '../books/ReadingStats'
 import { useState } from 'react'
@@ -114,6 +115,8 @@ function HomeCardView({ id, onNavigate }: { id: HomeCard; onNavigate: (s: string
       return <ReadingCard onNavigate={onNavigate} />
     case 'tareas':
       return <TasksCard onNavigate={onNavigate} />
+    case 'noticias':
+      return <NewsCard onNavigate={onNavigate} />
     case 'finanzas':
       return <FinanceCard onNavigate={onNavigate} />
     case 'notas':

@@ -92,6 +92,13 @@
       "when": 1798415328417,
       "tag": "0012_noticias",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798421146973,
+      "tag": "0013_noticias_guardadas",
+      "breakpoints": true
     }
   ]
 }

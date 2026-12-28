@@ -10,5 +10,9 @@ export function createNewsHandlers(news: NewsService): NewsHandlers {
     'news:list': () => news.list(),
     'news:refresh': ({ force }) => news.refresh(force),
     'news:setSettings': (s) => news.setSettings(s),
+    'news:save': ({ id, note }) => news.save(id, note),
+    'news:unsave': ({ id }) => news.unsave(id),
+    'news:addTalk': ({ id, title, date }) => news.addTalk(id, title, date),
+    'news:author': ({ name }) => news.author(name),
   }
 }

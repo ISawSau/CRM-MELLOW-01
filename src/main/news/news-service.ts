@@ -7,7 +7,13 @@ import {
   newsHeadline,
   newsSettingsSchema,
   BOOK_AUTHORS,
-  NEWS_SECTIONS,
+  followsOf,
+  groupStories,
+  markFor,
+  mentions,
+  type AuthorInfo,
+  type SavedNews,
+  type Verdict,
   placeNews,
   plain,
   readDecision,
@@ -18,6 +24,7 @@ import {
   type NewsSettings,
   type NewsSource,
 } from '@shared/news'
+import { AppError } from '@shared/errors'
 import type { SqliteDb } from '../db/connection'
 import type { FetchLike } from '../sync/remote'
 import { CHANGES_KEY } from '../sync/sync-service'
@@ -26,11 +33,8 @@ import { parseRss } from './rss'
 
 const SETTINGS_KEY = 'news.settings'
 const OFFICIAL = new Set(NEWS_SOURCES.filter((s) => s.kind === 'oficial').map((s) => s.id))
-const KEEP_DAYS = 60
-/** Los institutos publican poco: lo suyo se guarda más. */
-const KEEP_AUSTRIAN_DAYS = 180
-const AUSTRIAN = new Set(NEWS_SOURCES.filter((s) => s.kind === 'austriaca').map((s) => s.id))
-const keepDays = (source: string) => (AUSTRIAN.has(source) ? KEEP_AUSTRIAN_DAYS : KEEP_DAYS)
+/** Lo que coincide con un tema seguido se guarda más: así se ve su historia. */
+const KEEP_FOLLOWED_DAYS = 365
 const BOOKS = 'libros'
 const BOOKS_API = 'https://openlibrary.org/search.json'
 const MAX_SHOWN = 200
@@ -42,6 +46,20 @@ const DAY = 86_400_000
 const SAME_STORY_MS = 12 * 3_600_000
 
 const hash = (x: string) => createHash('sha256').update(x).digest('hex').slice(0, 32)
+
+/** Un enlace como texto con formato (la descripción de una tarea). */
+const linkDoc = (href: string) => ({
+  text: href,
+  doc: {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }],
+      },
+    ],
+  },
+})
 
 const booksSchema = z.object({
   docs: z.array(
@@ -118,28 +136,170 @@ export class NewsService {
          FROM news_items ORDER BY published_at DESC, id`,
       )
       .all() as NewsItem[]
+    const saved = this.db
+      .prepare(
+        `SELECT id, source, title, url, published_at AS publishedAt, decision, note,
+           saved_at AS savedAt FROM saved_news ORDER BY saved_at DESC`,
+      )
+      .all() as (NewsItem & { note: string; savedAt: string })[]
+    const starred = new Set(saved.map((x) => x.id))
     const seen = new Set<string>()
     const count = new Map<string, number>()
     const items: NewsRow[] = []
     for (const r of rows) {
       if (off.has(r.source) || !NEWS_SOURCES.some((s) => s.id === r.source)) continue
-      const place = placeNews(r)
+      const row = this.row(r, settings, starred)
       const key = plain(r.title)
       // El mismo titular en dos canales sale una vez; las notas oficiales se titulan todas igual.
-      if (!place || (!OFFICIAL.has(r.source) && seen.has(key))) continue
-      const n = count.get(place.section) ?? 0
-      if (n === MAX_SHOWN) continue
-      count.set(place.section, n + 1)
+      if (!row.section && !row.follows.length) continue
+      if (!OFFICIAL.has(r.source) && seen.has(key)) continue
+      const where = row.section ?? 'seguidos'
+      const n = count.get(where) ?? 0
+      if (n >= MAX_SHOWN && !row.follows.length) continue
+      count.set(where, n + 1)
       seen.add(key)
-      items.push({ ...r, ...place, ...classify(r.title, r.decision) })
-      if (items.length === MAX_SHOWN * NEWS_SECTIONS.length) break
+      items.push(row)
     }
     return {
-      items,
+      items: groupStories(items),
+      saved: saved.map(({ note, savedAt, ...r }): SavedNews => ({
+        ...this.row(r, settings, starred),
+        note,
+        savedAt,
+      })),
       settings,
       checkedAt: this.checkedAt ? new Date(this.checkedAt).toISOString() : null,
       failed: this.failed,
     }
+  }
+
+  /** Marca de una noticia: la del usuario, si la ha cambiado; si no, la de las reglas. */
+  private verdict(n: NewsItem, settings: NewsSettings): Verdict & { mine: boolean } {
+    const level = markFor(n, settings.marks)
+    return level
+      ? { level, reason: null, maybe: false, mine: true }
+      : { ...classify(n.title, n.decision), mine: false }
+  }
+
+  private row(r: NewsItem, settings: NewsSettings, starred: ReadonlySet<string>): NewsRow {
+    return {
+      ...r,
+      ...(placeNews(r) ?? { section: null, topic: null, scope: null, type: null }),
+      ...this.verdict(r, settings),
+      saved: starred.has(r.id),
+      follows: followsOf(r.title, settings.follows),
+      others: [],
+    }
+  }
+
+  /** Guarda una noticia (o cambia su nota). */
+  save(id: string, note: string): void {
+    const n = this.db
+      .prepare(
+        `INSERT INTO saved_news (id, source, title, url, published_at, decision, note, saved_at)
+         SELECT id, source, title, url, published_at, decision, ?, ? FROM news_items WHERE id = ?
+         ON CONFLICT(id) DO UPDATE SET note = excluded.note`,
+      )
+      .run(note, this.now().toISOString(), id).changes
+    // Puede que el titular ya haya caducado y solo quede la guardada.
+    if (!n && !this.db.prepare('UPDATE saved_news SET note = ? WHERE id = ?').run(note, id).changes)
+      throw new AppError('INVALID_INPUT')
+    this.setSettings(this.settings())
+  }
+
+  unsave(id: string): void {
+    this.db.prepare('DELETE FROM saved_news WHERE id = ?').run(id)
+    this.setSettings(this.settings())
+  }
+
+  /** Apunta una charla en Tareas con su fecha; el día antes se avisa. */
+  addTalk(id: string, title: string, date: string): string {
+    const data = this.vault.data
+    const n = (this.db.prepare('SELECT url FROM news_items WHERE id = ?').get(id) ??
+      this.db.prepare('SELECT url FROM saved_news WHERE id = ?').get(id)) as
+      { url: string } | undefined
+    const field = (key: string) => data.listFields('tarea').find((f) => f.key === key)?.id
+    const due = field('fecha_limite')
+    const text = field('descripcion')
+    const task = data.create(
+      'tarea',
+      { ...(due ? { [due]: date } : {}), ...(text && n ? { [text]: linkDoc(n.url) } : {}) },
+      { title },
+    )
+    const s = this.settings()
+    this.setSettings({ ...s, talks: [...s.talks, task.id].slice(-200) })
+    return task.id
+  }
+
+  /** Charlas apuntadas para mañana que siguen pendientes. */
+  talksOn(date: string): number {
+    const data = this.vault.data
+    const due = data.listFields('tarea').find((f) => f.key === 'fecha_limite')?.id
+    const { talks } = this.settings()
+    if (!due || !talks.length) return 0
+    const ids = new Set(talks)
+    return data
+      .query('tarea', { filters: [{ fieldId: due, op: 'eq', value: date }] })
+      .filter((r) => ids.has(r.id)).length
+  }
+
+  /** Ficha de un autor: lo que ya está en la biblioteca, sus libros y dónde se le nombra. */
+  async author(name: string): Promise<AuthorInfo> {
+    const data = this.vault.data
+    const fields = data.listFields('libro')
+    const id = (key: string) => fields.find((f) => f.key === key)?.id ?? ''
+    const [autor, estado] = [id('autor'), id('estado')]
+    const owned = data
+      .query('libro', { filters: [] })
+      .filter((r) => mentions(name, String(r.values[autor] ?? '')))
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        state: (r.values[estado] as string | null | undefined) ?? null,
+      }))
+    const l = this.list()
+    const news = l.items.filter((n) => n.source !== BOOKS && mentions(name, n.title))
+    let works: AuthorInfo['works'] = null
+    if (this.o.baseUrl !== null) {
+      try {
+        works = await this.works(name, owned)
+      } catch {
+        // Sin conexión: se enseña lo demás.
+      }
+    }
+    return { name, owned, works, news: news.slice(0, 40) }
+  }
+
+  private async works(
+    name: string,
+    owned: AuthorInfo['owned'],
+  ): Promise<NonNullable<AuthorInfo['works']>> {
+    const query = new URLSearchParams({
+      q: `author:"${name.replace(/["\\]/g, '')}"`,
+      sort: 'new',
+      limit: '60',
+      fields: 'key,title,first_publish_year,author_name',
+    })
+    const r = booksSchema.parse(JSON.parse(await this.get(`${BOOKS_API}?${query}`)))
+    const seen = new Set<string>()
+    const mine = owned.map((o) => plain(o.title))
+    return r.docs.flatMap((d) => {
+      const key = plain(d.title)
+      if (
+        seen.has(key) ||
+        !d.author_name?.some((a) => mentions(name, a) || plain(a) === plain(name))
+      )
+        return []
+      seen.add(key)
+      return [
+        {
+          title: d.title.slice(0, 300),
+          year: d.first_publish_year ?? null,
+          url: `https://openlibrary.org${d.key}`,
+          owned: mine.some((m) => m === key || m.startsWith(`${key} `) || key.startsWith(`${m} `)),
+        },
+      ]
+    })
   }
 
   /** Mira las fuentes encendidas. Si una falla, las demás siguen. */
@@ -191,7 +351,8 @@ export class NewsService {
   /** Libros de los últimos años de BOOK_AUTHORS, en Open Library (gratis y sin clave). */
   private async fetchBooks(): Promise<NewsItem[]> {
     const year = this.now().getUTCFullYear()
-    const authors = BOOK_AUTHORS.map((a) => `"${a}"`).join(' OR ')
+    const names = [...BOOK_AUTHORS, ...this.settings().authors]
+    const authors = names.map((a) => `"${a.replace(/["\\]/g, '')}"`).join(' OR ')
     const query = new URLSearchParams({
       q: `author:(${authors}) AND first_publish_year:[${year - 2} TO ${year + 1}]`,
       sort: 'new',
@@ -199,7 +360,7 @@ export class NewsService {
       fields: 'key,title,first_publish_year,author_name',
     })
     const r = booksSchema.parse(JSON.parse(await this.get(`${BOOKS_API}?${query}`)))
-    const known = new Map(BOOK_AUTHORS.map((a) => [plain(a), a]))
+    const known = new Map(names.map((a) => [plain(a), a]))
     return r.docs.flatMap((d): NewsItem[] => {
       // «David Friedman» también encuentra a otra gente que se llama parecido.
       const author = d.author_name?.map((a) => known.get(plain(a))).find(Boolean)
@@ -223,9 +384,10 @@ export class NewsService {
     // De los bancos centrales se baja siempre: puede faltar por leer una nota.
     const bodies = await Promise.all(s.feeds.map((f) => this.get(f, !s.bank)))
     const now = this.now().getTime()
+    const { keepDays } = this.settings()
     const items = bodies.flatMap(parseRss).flatMap((e): NewsItem[] => {
       const at = Date.parse(e.publishedAt)
-      if (at < now - keepDays(s.id) * DAY || at > now + DAY) return []
+      if (at < now - keepDays * DAY || at > now + DAY) return []
       return [
         {
           ...e,
@@ -251,11 +413,12 @@ export class NewsService {
 
   /** Lo marcado como peligro (y no solo comentado) entre estas noticias. */
   private red(items: NewsItem[]): { item: NewsItem; reason: string }[] {
+    const settings = this.settings()
     return items.flatMap((item) => {
       const place = placeNews(item)
       if (!place || place.section === 'austriaca') return []
-      const v = classify(item.title, item.decision)
-      return v.level === 'peligro' ? [{ item, reason: v.reason ?? '' }] : []
+      const v = this.verdict(item, settings)
+      return v.level === 'peligro' ? [{ item, reason: v.reason ?? item.id }] : []
     })
   }
 
@@ -306,10 +469,17 @@ export class NewsService {
     )
     this.db.transaction(() => {
       for (const i of items) put.run(i)
-      const old = this.db.prepare('DELETE FROM news_items WHERE source = ? AND published_at < ?')
-      const now = this.now().getTime()
-      for (const { id } of NEWS_SOURCES)
-        if (id !== BOOKS) old.run(id, new Date(now - keepDays(id) * DAY).toISOString())
+      const { keepDays, follows } = this.settings()
+      const ago = (days: number) => new Date(this.now().getTime() - days * DAY).toISOString()
+      const old = this.db
+        .prepare(
+          `SELECT id, title, published_at AS at FROM news_items
+           WHERE source <> '${BOOKS}' AND published_at < ?`,
+        )
+        .all(ago(keepDays)) as { id: string; title: string; at: string }[]
+      const del = this.db.prepare('DELETE FROM news_items WHERE id = ?')
+      for (const r of old)
+        if (r.at < ago(KEEP_FOLLOWED_DAYS) || !followsOf(r.title, follows).length) del.run(r.id)
     })()
     for (const [k, v] of this.fresh) this.etags.set(k, v)
     this.fresh.clear()

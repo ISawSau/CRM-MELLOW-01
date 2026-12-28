@@ -280,9 +280,31 @@ export const TALK_LINKS: readonly { name: string; url: string }[] = [
   { name: 'Eventbrite', url: 'https://www.eventbrite.es/d/spain--barcelona/economia/' },
 ]
 
+/** Días que se guardan los titulares (lo guardado con la estrella no caduca). */
+export const KEEP_DAYS_OPTIONS = [7, 15, 30, 60, 90, 180] as const
+
+/** Una marca cambiada por el usuario: de una noticia, o de todas las que digan algo (D-143). */
+export const newsMarkSchema = z
+  .object({
+    id: z.string().max(64).nullable(),
+    text: z.string().trim().min(3).max(120).nullable(),
+    level: z.enum(NEWS_LEVELS),
+  })
+  .refine((m) => (m.id === null) !== (m.text === null))
+export type NewsMark = z.infer<typeof newsMarkSchema>
+
+const name = z.string().trim().min(2).max(60)
 export const newsSettingsSchema = z.object({
   /** Medios apagados (los nuevos salen encendidos). */
   off: z.array(z.string().max(40)).max(50).default([]),
+  keepDays: z.number().int().min(1).max(365).default(30),
+  /** Temas que se siguen: palabras que tienen que salir en el titular. */
+  follows: z.array(name).max(30).default([]),
+  marks: z.array(newsMarkSchema).max(300).default([]),
+  /** Autores añadidos a los de serie. */
+  authors: z.array(name).max(30).default([]),
+  /** Tareas creadas desde una charla: se avisa el día antes. */
+  talks: z.array(z.string().max(64)).max(200).default([]),
 })
 export type NewsSettings = z.infer<typeof newsSettingsSchema>
 
@@ -299,7 +321,8 @@ export interface NewsItem {
 }
 
 export interface NewsRow extends NewsItem {
-  section: NewsSection
+  /** null: no encaja en ninguna pestaña y solo sale por un tema que se sigue. */
+  section: NewsSection | null
   /** De qué va (economía). */
   topic: NewsTopic | null
   /** A quién afecta (política). */
@@ -311,10 +334,33 @@ export interface NewsRow extends NewsItem {
   reason: string | null
   /** Se comenta, pero aún no es un hecho. */
   maybe: boolean
+  /** La marca la ha puesto el usuario. */
+  mine: boolean
+  saved: boolean
+  /** Temas seguidos con los que coincide. */
+  follows: string[]
+  /** La misma historia en otros medios. */
+  others: Pick<NewsItem, 'id' | 'source' | 'title' | 'url' | 'publishedAt' | 'decision'>[]
+}
+
+export interface SavedNews extends NewsRow {
+  note: string
+  savedAt: string
+}
+
+/** Lo que se sabe de un autor (D-143). */
+export interface AuthorInfo {
+  name: string
+  /** Sus libros que ya están en la biblioteca. */
+  owned: { id: string; title: string; state: string | null }[]
+  /** Sus libros en Open Library, del más nuevo al más antiguo; null: no se ha podido mirar. */
+  works: { title: string; year: number | null; url: string; owned: boolean }[] | null
+  news: NewsRow[]
 }
 
 export interface NewsList {
   items: NewsRow[]
+  saved: SavedNews[]
   settings: NewsSettings
   /** Última vez que se han mirado las fuentes en esta sesión (ISO). */
   checkedAt: string | null
@@ -715,3 +761,140 @@ export function placeNews(n: Pick<NewsItem, 'source' | 'title' | 'decision'>): P
 
 /** ¿Nombra Barcelona? Para señalar las charlas de cerca. */
 export const inBarcelona = (title: string) => /\b(barcelona|bcn)\b/i.test(title)
+
+const tokens = (title: string) => plain(title).match(/[a-z0-9]+/g) ?? []
+/** Sin la «s» del plural: «autónomos» encuentra «autónomo». */
+const root = (w: string) => (w.length > 4 ? w.replace(/s$/, '') : w)
+
+/** Temas seguidos que salen en un titular: con varias palabras, tienen que estar todas. */
+export function followsOf(title: string, follows: readonly string[]): string[] {
+  if (!follows.length) return []
+  const words = tokens(title)
+  return follows.filter((f) => {
+    const want = tokens(f).map(root)
+    return want.length > 0 && want.every((w) => words.some((x) => x.startsWith(w)))
+  })
+}
+
+/** La marca del usuario para esta noticia, si la hay. La de la propia noticia manda. */
+export function markFor(
+  n: Pick<NewsItem, 'id' | 'title'>,
+  marks: readonly NewsMark[],
+): NewsLevel | null {
+  const one = marks.findLast((m) => m.id === n.id)
+  if (one) return one.level
+  const p = plain(n.title)
+  return marks.findLast((m) => m.text !== null && p.includes(plain(m.text)))?.level ?? null
+}
+
+/** Las palabras del titular que han hecho saltar la regla: se proponen para cambiarla. */
+export function matchedText(title: string): string {
+  const p = plain(title)
+  for (const r of RULES) {
+    const m = r.re.exec(p)
+    if (m && !(r.rates && HOLD.test(p))) {
+      // `plain` quita acentos sin mover las letras, salvo en «bajó»: entonces va el titular.
+      const hit = m[0].trim()
+      const at = p.length === title.length ? p.indexOf(hit) : -1
+      return (at >= 0 ? title.slice(at, at + hit.length) : hit).slice(0, 120)
+    }
+  }
+  return ''
+}
+
+const EMPTY_WORDS = new Set(
+  (
+    'para como pero desde hasta entre sobre tras ante contra segun esta este estos estas ' +
+    'mas menos anos tambien sera seran hace hacer puede pueden tiene tienen quien cuando donde ' +
+    'with from that this what will have been their after over into about more than amb pels ' +
+    'dels aquest aquesta perque nuevo nueva primer primera millones euros ciento hoy dice'
+  ).split(' '),
+)
+const SIGLAS = new Set(['fed', 'bce', 'boe', 'ipc', 'pib', 'iva', 'smi', 'fmi'])
+const storyWords = (title: string) =>
+  new Set(
+    tokens(title)
+      .filter((w) => (w.length > 3 && !EMPTY_WORDS.has(w)) || SIGLAS.has(w))
+      // El principio de la palabra basta para juntar español y catalán.
+      .map((w) => w.slice(0, 6)),
+  )
+const STORY_MS = 48 * 3_600_000
+
+/**
+ * Junta la misma historia contada por varios medios: titulares de medios distintos, de menos
+ * de dos días de diferencia, que comparten casi todas sus palabras. Se queda la más nueva y
+ * lleva las demás en `others`.
+ */
+export function groupStories(rows: NewsRow[]): NewsRow[] {
+  const heads: { row: NewsRow; words: Set<string>; at: number }[] = []
+  const out: NewsRow[] = []
+  for (const row of rows) {
+    if (row.section !== 'economia' && row.section !== 'politica') {
+      out.push(row)
+      continue
+    }
+    const words = storyWords(row.title)
+    const at = Date.parse(row.publishedAt)
+    const head = heads.find((h) => {
+      if (h.at - at > STORY_MS || h.row.source === row.source) return false
+      if (h.row.others.some((o) => o.source === row.source)) return false
+      const shared = [...words].filter((w) => h.words.has(w)).length
+      const part = shared / Math.min(words.size, h.words.size)
+      return (shared >= 3 && part >= 0.6) || (shared >= 4 && part >= 0.45)
+    })
+    if (head) {
+      const { id, source, title, url, publishedAt, decision } = row
+      head.row.others.push({ id, source, title, url, publishedAt, decision })
+      // La marca más grave de la historia es la que cuenta.
+      if (
+        !head.row.mine &&
+        NEWS_LEVELS.indexOf(row.level) < NEWS_LEVELS.indexOf(head.row.level) &&
+        row.level === 'peligro'
+      )
+        Object.assign(head.row, { level: row.level, reason: row.reason, maybe: row.maybe })
+      head.row.follows = [...new Set([...head.row.follows, ...row.follows])]
+      continue
+    }
+    heads.push({ row, words, at })
+    out.push(row)
+  }
+  return out
+}
+
+/** Cómo se nombra a cada autor en un titular; de los apellidos corrientes, el nombre entero. */
+const AUTHOR_WORDS: Record<string, RegExp> = {
+  'Jesús Huerta de Soto': /\bhuerta de soto\b/,
+  'Juan Ramón Rallo': /\brallo\b/,
+  'Miguel Anxo Bastos': /\b(anxo bastos|bastos)\b/,
+  'Ludwig von Mises': /\b(ludwig von mises|von mises)\b/,
+  'Friedrich Hayek': /\bhayek\b/,
+  'Murray Rothbard': /\brothbard\b/,
+  'Carl Menger': /\bmenger\b/,
+  'Walter Block': /\bwalter block\b/,
+  'Thomas E. Woods': /\b(tom|thomas e?\.? ?)woods\b/,
+  'Robert P. Murphy': /\b(bob|robert p?\.? ?) ?murphy\b/,
+  'Axel Kaiser': /\baxel kaiser\b/,
+  'Javier Milei': /\bmilei\b/,
+}
+export function mentions(author: string, title: string): boolean {
+  const p = plain(title)
+  const re = AUTHOR_WORDS[author]
+  if (re) return re.test(p)
+  // De los añadidos, el nombre entero o los dos últimos apellidos.
+  const w = tokens(author)
+  return p.includes(w.join(' ')) || (w.length > 1 && p.includes(w.slice(-2).join(' ')))
+}
+
+/** Lo importante de las últimas 24 horas para Inicio: primero el peligro (D-143). */
+export function morningNews(items: readonly NewsRow[], now: number, max = 6): NewsRow[] {
+  const rank = (n: NewsRow) => (n.follows.length ? -0.5 : 0) + NEWS_LEVELS.indexOf(n.level)
+  return items
+    .filter(
+      (n) =>
+        n.section !== 'austriaca' &&
+        now - Date.parse(n.publishedAt) < 24 * 3_600_000 &&
+        (n.level !== 'neutral' || n.follows.length > 0 || n.others.length > 0),
+    )
+    .sort((a, b) => rank(a) - rank(b) || (a.publishedAt < b.publishedAt ? 1 : -1))
+    .slice(0, max)
+}
