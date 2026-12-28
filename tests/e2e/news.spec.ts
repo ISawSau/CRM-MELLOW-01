@@ -28,7 +28,14 @@ test.beforeAll(async () => {
             ? item('El precio del oro sube', 'https://es.investing.com/a', 2) +
               item('La inflación sube al 4 %', 'https://es.investing.com/b', 3) +
               item('La inflación baja al 2 %', 'https://es.investing.com/c', 50)
-            : '<rss></rss>',
+            : u.includes('ara.cat')
+              ? item('El Govern apuja els impostos', 'https://www.ara.cat/a', 1)
+              : u.includes('juandemariana')
+                ? item('Charla en Barcelona sobre Menger', 'https://juandemariana.org/a', 1) +
+                  item('Argentina está en el sendero', 'https://juandemariana.org/b', 2)
+                : u.includes('openlibrary')
+                  ? '{"docs":[]}'
+                  : '<rss></rss>',
     )
   })
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
@@ -73,6 +80,23 @@ test('filtrar por nivel y tema, y apagar un medio', async () => {
   await page.getByTestId('news-topic').selectOption('')
   await page.getByText('Fuentes y cómo se marcan').click()
   await page.getByTestId('news-source-investing').click()
+  await expect(items).toHaveCount(1)
+})
+
+test('política por ámbito y escuela austriaca con charlas', async () => {
+  const items = page.getByTestId('news-item')
+  await page.getByTestId('news-tab-politica').click()
+  await expect(items).toHaveCount(1)
+  await expect(items).toContainText('Cataluña')
+  await expect(items).toHaveAttribute('data-level', 'atencion')
+  await page.getByTestId('news-topic').selectOption('mundo')
+  await expect(items).toHaveCount(0)
+  await page.getByTestId('news-tab-austriaca').click()
+  await expect(items).toHaveCount(2)
+  await expect(items.first()).toContainText('En Barcelona')
+  if (process.env['E2E_SHOTS'])
+    await page.screenshot({ path: join(process.env['E2E_SHOTS'], '76-austriaca.png') })
+  await page.getByTestId('news-topic').selectOption('charla')
   await expect(items).toHaveCount(1)
 })
 

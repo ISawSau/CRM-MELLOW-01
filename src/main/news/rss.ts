@@ -36,6 +36,12 @@ function tag(item: string, name: string): string {
   return m ? text(m[1]!) : ''
 }
 
+/** En Atom el enlace va en un atributo: `<link rel="alternate" href="…"/>`. */
+function atomLink(item: string): string {
+  const m = /<link\b(?=[^>]*rel="alternate")[^>]*\bhref="([^"]+)"/i.exec(item)
+  return m ? decode(m[1]!) : ''
+}
+
 /** «2026-12-26 16:04:27» (UTC, sin zona) o la fecha normal de RSS. */
 export function feedDate(raw: string): string | null {
   const s = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw) ? `${raw.replace(' ', 'T')}Z` : raw
@@ -49,12 +55,16 @@ export function feedDate(raw: string): string | null {
  */
 export function parseRss(xml: string): FeedEntry[] {
   const out: FeedEntry[] = []
-  for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
-    const title = tag(m[0], 'title').slice(0, 300)
-    const publishedAt = feedDate(tag(m[0], 'pubDate'))
+  // `<item>` es RSS; `<entry>`, Atom (YouTube).
+  for (const m of xml.matchAll(/<(item|entry)[\s>][\s\S]*?<\/\1>/gi)) {
+    const title = tag(m[0], 'title')
+      .replace(/^(press release|notas de prensa) - /i, '')
+      .slice(0, 300)
+    const publishedAt = feedDate(tag(m[0], 'pubDate') || tag(m[0], 'published'))
+    const link = tag(m[0], 'link') || atomLink(m[0])
     let url: URL
     try {
-      url = new URL(tag(m[0], 'link'))
+      url = new URL(link)
     } catch {
       continue
     }

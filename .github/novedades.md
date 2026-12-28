@@ -1,3 +1,10 @@
+## Novedades de la 0.25.0 · Política y escuela austriaca
+
+- **Noticias, en tres pestañas:** Economía, Política y Escuela austriaca.
+- **Política que afecta a la economía:** elecciones, impuestos, presupuestos, decretos, vivienda, aranceles… en Cataluña, España, Europa y el mundo, con su marca y su porqué. Se puede filtrar por sitio.
+- **Escuela austriaca:** artículos del Instituto Juan de Mariana, Institut Ostrom y otros, vídeos del Instituto Mises, charlas (señala las de Barcelona) y libros nuevos de Huerta de Soto, Bagus, Rallo, Hoppe y más autores.
+- **Gasta menos datos:** lo que no ha cambiado no se vuelve a bajar.
+
 ## Novedades de la 0.24.1 · Avisos de peligro
 
 - **Aviso cuando sale una noticia en rojo,** por ejemplo «La Reserva Federal baja los tipos de interés». La app mira cada 10 minutos mientras está abierta (también minimizada) y desbloqueada.
