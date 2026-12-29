@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { bookFormat } from '@shared/books'
 import { t, tn } from '@shared/i18n'
 import type { LibraryHit, LibraryResult } from '@shared/library-search'
-import { fileUrl } from '../data/files'
 import { call } from '../lib/ipc'
 import { Dialog } from '../ui/Dialog'
-import { ebookText } from './frame'
-import { pdfText } from './pdf'
+import { prepareText } from './book-text'
 
 /**
  * Buscar dentro de todos los libros (D-147). La primera vez se lee cada libro para sacar su
@@ -41,17 +38,7 @@ export function LibrarySearch({
       setAway(status.away)
       for (const [i, b] of status.missing.entries()) {
         setPrep({ done: i, total: status.missing.length, name: b.name })
-        const sections = await (
-          bookFormat(b.name) === 'pdf'
-            ? pdfText(b.fileId, b.size)
-            : fetch(fileUrl(b.fileId))
-                .then((r) => r.arrayBuffer())
-                .then((data) => ebookText(readerUrl, b.name, data))
-        )
-          // Un libro que no se puede leer se guarda vacío: no se intenta cada vez.
-          .catch(() => [])
-        if (!alive.current) return
-        await call('books:saveText', { fileId: b.fileId, sections }).catch(() => {})
+        await prepareText(readerUrl, b, () => alive.current)
         if (!alive.current) return
         setReady((n) => n + 1)
       }

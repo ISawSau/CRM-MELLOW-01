@@ -51,6 +51,15 @@ test.beforeAll(async () => {
     const r = (await api.invoke('data:query', { entity: 'libro', query: { filters: [] } })) as {
       data: { id: string }[]
     }
+    // Las páginas del PDF, como al abrirlo.
+    await api.invoke('books:setProgress', {
+      recordId: r.data[0]!.id,
+      location: '1',
+      fraction: 0,
+      page: 1,
+      pages: 3,
+      chapter: null,
+    })
     for (let i = 0; i < 12; i++) {
       const at = Date.now() - i * 27 * 3600_000 - 7200_000
       await api.invoke('books:saveSession', {
@@ -111,6 +120,7 @@ for (const [w, h] of SIZES)
     await page.keyboard.press('Escape')
     await page.getByTestId('curiosities-open').click()
     await expect(page.locator('.curious-bars').first()).toBeVisible()
+    await expect(page.getByTestId('curious-ppm')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByTestId('curious-pace')).toBeVisible()
     await page.getByTestId('curious-book').getByRole('checkbox').first().click()
     await expect(page.getByTestId('curious-pace')).toHaveCount(0)

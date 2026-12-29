@@ -18,7 +18,7 @@ import {
 } from '@shared/books'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { bookFormat } from '@shared/books'
-import { searchSections, tidyText, type LibraryResult } from '@shared/library-search'
+import { countWords, searchSections, tidyText, type LibraryResult } from '@shared/library-search'
 import type { BookSection } from '@shared/reader-messages'
 import { localDateOf, shiftDate, todayIn } from '@shared/data/dates'
 import type { FileRef } from '@shared/data/fields'
@@ -41,9 +41,20 @@ const PREFS_KEY = (device: 'escritorio' | 'movil') => `books.prefs.${device}`
 const STREAK_MIN_SECONDS = 60
 const DAYS_SHOWN = 365
 
-/** Páginas por hora, o null si se ha leído menos de `min` segundos. */
-function pace(seconds: number, pages: number, min: number): number | null {
-  return seconds >= min && pages > 0 ? Math.round(pages / (seconds / 3600)) : null
+/** Una página de papel. */
+const WORDS_PER_PAGE = 300
+/** Con menos palabras por página que estas, un PDF está escaneado. */
+const SCANNED_BELOW = 40
+const PAGES_PER_MOVE = 3
+
+interface BookSize {
+  words: number | null
+  length: number | null
+}
+
+/** Cuántas por hora o por minuto (`per`, en segundos); null si se ha leído menos de `min`. */
+function pace(seconds: number, read: number, per: number, min: number): number | null {
+  return seconds >= min && read > 0 ? Math.round(read / (seconds / per)) : null
 }
 
 interface ProgressRow {
@@ -62,6 +73,9 @@ export interface BooksServiceOptions {
 }
 
 export class BooksService {
+  /** Palabras de cada libro, por archivo (el id sale de su contenido: no cambian). */
+  private readonly words = new Map<string, number>()
+
   constructor(
     private readonly vault: VaultService,
     private readonly opts: BooksServiceOptions = {},
@@ -245,6 +259,7 @@ export class BooksService {
   saveText(fileId: string, sections: BookSection[]): void {
     if (!this.shelf().some((b) => b.file.id === fileId)) throw new AppError('INVALID_INPUT')
     const tidy = sections.map(([i, label, text]): BookSection => [i, label, tidyText(text)])
+    this.words.delete(fileId)
     this.vault.data.files.saveText(fileId, deflateSync(JSON.stringify(tidy)))
   }
 
@@ -299,8 +314,9 @@ export class BooksService {
     })
     let longest = 0
     let seconds = 0
-    let pages = 0
-    const perBook = new Map<string, { seconds: number; pages: number }>()
+    const progressOf = new Map(this.allProgress().map((p) => [p.recordId, p]))
+    const shelf = new Map(this.shelf().map((b) => [b.id, b]))
+    const perBook = new Map<string, BookSize & { seconds: number; read: number }>()
     for (const r of rows) {
       const h = Number(hourOf.format(new Date(r.at)))
       if (h >= 0 && h < 24) hours[h]! += r.seconds
@@ -309,9 +325,22 @@ export class BooksService {
       weekdays[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7]! += r.seconds
       longest = Math.max(longest, r.seconds)
       seconds += r.seconds
-      pages += r.pages
-      const b = perBook.get(r.id) ?? { seconds: 0, pages: 0 }
-      perBook.set(r.id, { seconds: b.seconds + r.seconds, pages: b.pages + r.pages })
+      let b = perBook.get(r.id)
+      if (!b) {
+        const file = shelf.get(r.id)?.file
+        b = {
+          seconds: 0,
+          read: 0,
+          ...(file
+            ? this.sizeOf(file, progressOf.get(r.id)?.pages ?? null)
+            : { words: null, length: null }),
+        }
+        perBook.set(r.id, b)
+      }
+      b.seconds += r.seconds
+      // Parte del libro leída. Un salto (índice, barra) avanza mucho con un solo movimiento:
+      // como mucho, unas páginas por cada vez que se ha movido.
+      if (b.length) b.read += Math.min(r.advanced, (r.pages * PAGES_PER_MOVE) / b.length)
     }
     const s = this.stats()
     const titles = new Map(
@@ -326,17 +355,27 @@ export class BooksService {
             recordId,
             title,
             seconds: b.seconds,
-            pagesPerHour: pace(b.seconds, b.pages, 300),
+            length: b.length,
+            wordsPerMinute: pace(b.seconds, b.read * (b.words ?? 0), 60, 300),
+            pagesPerHour: pace(b.seconds, b.read * (b.length ?? 0), 3600, 300),
             counts: this.read(OFF_AVERAGE + recordId) !== true,
-            pages: b.pages,
+            read: b.read,
+            words: b.words,
           },
         ]
       })
       .sort((a, b) => b.seconds - a.seconds)
     // La media sale solo de los libros de esta lista que cuentan: se puede comprobar a ojo.
-    const counted = spent.filter((b) => b.counts)
-    const sum = (k: 'seconds' | 'pages') => counted.reduce((n, b) => n + b[k], 0)
-    const progress = new Map(this.allProgress().map((p) => [p.recordId, p.fraction]))
+    const average = (k: 'words' | 'length', per: number) => {
+      const counted = spent.filter((b) => b.counts && b[k])
+      return pace(
+        counted.reduce((n, b) => n + b.seconds, 0),
+        counted.reduce((n, b) => n + b.read * b[k]!, 0),
+        per,
+        // Con menos de media hora no hay ritmo fiable.
+        1800,
+      )
+    }
     const last = [...new Set(s.days.filter((d) => d.seconds > 0).map((d) => d.day))]
     const recent = s.days.slice(-30).reduce((n, d) => n + d.seconds, 0) / 30
     return {
@@ -344,16 +383,23 @@ export class BooksService {
       weekdays,
       longest,
       totalSeconds: seconds,
-      totalPages: pages,
-      // Con menos de media hora no hay ritmo fiable.
-      pagesPerHour: pace(sum('seconds'), sum('pages'), 1800),
-      spent: spent.map(({ pages: _, ...b }) => b),
+      wordsPerMinute: average('words', 60),
+      pagesPerHour: average('length', 3600),
+      spent: spent.map(({ read: _, words: __, ...b }) => b),
+      // Los libros leídos de los que aún no se han contado las palabras.
+      toMeasure: spent.flatMap((b) => {
+        const f = shelf.get(b.recordId)?.file
+        const files = this.vault.data.files
+        return f && files.exists(f.id) && !files.exists(f.id, 'text')
+          ? [{ fileId: f.id, name: f.name, size: f.size }]
+          : []
+      }),
       readingDays: last.length,
       bestStreak: s.bestStreak,
       perDay: Math.round(recent),
       books: s.books
         .flatMap((b) => {
-          const fraction = progress.get(b.recordId) ?? 0
+          const fraction = progressOf.get(b.recordId)?.fraction ?? 0
           const title = titles.get(b.recordId)
           if (!title || !b.fractionPerHour || fraction >= FINISHED_FRACTION) return []
           const left = ((1 - fraction) / b.fractionPerHour) * 3600
@@ -366,7 +412,40 @@ export class BooksService {
     }
   }
 
-  /** Que un libro cuente o no para la media de páginas por hora (D-150). */
+  /**
+   * Lo largo que es un libro (D-151): sus palabras y sus páginas (las del PDF o, en los demás,
+   * como en papel). Null si aún no se sabe, o si es un PDF escaneado, que no tiene texto.
+   */
+  private sizeOf(file: FileRef, pdfPages: number | null): BookSize {
+    const words = this.wordsOf(file)
+    if (bookFormat(file.name) === 'pdf') {
+      const length = pdfPages || null
+      // Escaneado con algún texto suelto (portada, sellos): esas palabras no son el libro.
+      const sparse = !words || !length || words / length < SCANNED_BELOW
+      return { words: sparse ? null : words, length }
+    }
+    return { words, length: words && Math.max(1, Math.round(words / WORDS_PER_PAGE)) }
+  }
+
+  private wordsOf(file: FileRef): number | null {
+    const known = this.words.get(file.id)
+    if (known !== undefined) return known || null
+    const store = this.vault.data.files
+    if (!store.exists(file.id, 'text')) return null
+    try {
+      const sections = JSON.parse(
+        inflateSync(store.read(file.id, 'text')).toString(),
+      ) as BookSection[]
+      const n = sections.reduce((sum, [, , text]) => sum + countWords(text), 0)
+      this.words.set(file.id, n)
+      return n || null
+    } catch {
+      store.removeText(file.id)
+      return null
+    }
+  }
+
+  /** Que un libro cuente o no para la media (D-150). */
   setCounts(recordId: string, counts: boolean): void {
     this.requireBook(recordId)
     this.write(OFF_AVERAGE + recordId, !counts)
