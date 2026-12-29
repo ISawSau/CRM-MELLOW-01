@@ -1503,3 +1503,12 @@ Lo pide el usuario: ver el tiempo dedicado a un libro y poder dejar fuera de la 
 - **Solo afecta a la media:** el total de horas, la racha y lo que queda de cada libro no cambian.
 - **Mirar un resultado de búsqueda** contaba los recolocados del lector como páginas pasadas: a veces movía la página guardada (0.28.0). Ahora hacen falta tres páginas con un rato en cada una, y hasta entonces no se apunta ni la página ni el rato.
 - **Un ajuste por libro** (`books.fueraDeMedia.<id>`), y no una lista: lo cambiado en dos equipos a la vez se junta.
+
+### D-151 · Velocidad de lectura en palabras por minuto (v0.28.2)
+
+El usuario vio ritmos demasiado altos y propuso medir en palabras por minuto. `reading_sessions.pages` cuenta cambios de posición (pantallas, volver atrás, saltos, recolocados), no páginas.
+
+- **Lo leído es lo que se avanza en cada rato × las palabras (o páginas) del libro.** Los ratos ya guardan de dónde a dónde se fue, así que lo pasado se corrige solo.
+- **Las palabras** se cuentan en el mismo texto que se saca para buscar (D-147); si falta, se saca al abrir Curiosidades. Un PDF escaneado (sin texto o con menos de 40 palabras por página) solo da páginas.
+- **Las páginas** son las del PDF; en los demás libros, de 300 palabras. Sin datos no se da ritmo.
+- **Saltos:** como mucho 3 páginas por cada cambio de posición.

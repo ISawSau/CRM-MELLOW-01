@@ -9,7 +9,6 @@ export const reading: Record<string, string> = {
   'Tu hora de leer son las {h}:00 y tu día, el {day}.':
     'Your reading hour is {h}:00 and your day is {day}.',
   'Tu rato más largo sin parar: {time}.': 'Your longest stretch without stopping: {time}.',
-  'Lees unas {n} páginas por hora.': 'You read about {n} pages an hour.',
   'A qué hora lees': 'What time you read',
   'Qué días lees': 'Which days you read',
   'Lo que te queda, a tu ritmo': 'What is left, at your pace',
@@ -51,11 +50,20 @@ export const reading: Record<string, string> = {
   '{n} atrasadas': '{n} overdue',
   'Tu semana (domingos y lunes)': 'Your week (Sundays and Mondays)',
   'Tiempo en cada libro': 'Time in each book',
-  'Desmarca los que no quieras en tu media de páginas por hora. Sus horas se conservan.':
-    'Untick the ones you do not want in your pages-per-hour average. Their hours are kept.',
   '«{title}» cuenta para la media': '“{title}” counts towards the average',
   '{n} pág./h': '{n} pages/h',
   'Ver los {n} libros': 'See all {n} books',
   'Has leído {time} en total, en {n} día del último año.':
     'You have read {time} in total, on {n} day in the last year.',
+  '{n} página': '{n} page',
+  '{n} páginas': '{n} pages',
+  'Desmarca los que no quieras en tu media. Sus horas se conservan.':
+    'Untick the ones you do not want in your average. Their hours are kept.',
+  '«ppm» son palabras por minuto. Las páginas son las del PDF o, en los demás libros, de unas 300 palabras.':
+    '“wpm” is words per minute. Pages are the PDF’s or, in other books, about 300 words each.',
+  'Contando las palabras de tus libros, solo esta vez…':
+    'Counting your books’ words, just this once…',
+  '{n} ppm': '{n} wpm',
+  'Lees unas {n} palabras por minuto.': 'You read about {n} words per minute.',
+  'Son unas {n} páginas por hora.': 'That is about {n} pages an hour.',
 }

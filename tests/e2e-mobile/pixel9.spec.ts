@@ -205,6 +205,15 @@ test('Biblioteca: buscar en todos los libros y curiosidades (D-147, D-148)', asy
     const r = (await api.invoke('data:query', { entity: 'libro', query: { filters: [] } })) as {
       data: { id: string }[]
     }
+    // Las páginas del PDF, como al abrirlo.
+    await api.invoke('books:setProgress', {
+      recordId: r.data[0]!.id,
+      location: '1',
+      fraction: 0,
+      page: 1,
+      pages: 3,
+      chapter: null,
+    })
     for (const [i, b] of r.data.entries()) {
       const at = Date.now() - 20 * 3600_000
       await api.invoke('books:saveSession', {
@@ -243,6 +252,7 @@ test('Biblioteca: buscar en todos los libros y curiosidades (D-147, D-148)', asy
   await expect(page.getByTestId('curious-book')).toHaveCount(2)
   await page.getByTestId('curious-book').last().getByRole('checkbox').click()
   await expect(page.getByTestId('curious-pace')).toBeVisible()
+  await expect(page.getByTestId('curious-ppm')).toBeVisible({ timeout: 30_000 })
   await check('53-curiosidades')
   await page.keyboard.press('Escape')
 })

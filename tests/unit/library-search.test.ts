@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { HITS_PER_BOOK, searchSections, tidyText } from '@shared/library-search'
+import { countWords, HITS_PER_BOOK, searchSections, tidyText } from '@shared/library-search'
 import { Peek } from '../../src/renderer/src/books/peek'
 import { weekToShow } from '@shared/week'
 import { BooksService } from '../../src/main/books/books-service'
@@ -51,6 +51,7 @@ describe('buscar en toda la biblioteca (D-147)', () => {
     expect(hits[0]).toMatchObject({ pre: 'El ', post: ' es el precio del tiempo.' })
     expect(searchSections([[0, null, tidyText('de\u0301bil')]], 'débil').total).toBe(1)
     expect(searchSections([[0, null, 'a a a']], 'a').total).toBe(0)
+    expect(countWords(tidyText('El  cálculo — «económico»,\n1920 .'))).toBe(4)
     const many = searchSections([[0, null, 'oro '.repeat(100)]], 'oro')
     expect([many.hits.length, many.total]).toEqual([HITS_PER_BOOK, 100])
   })
@@ -135,9 +136,24 @@ describe('curiosidades (D-148)', () => {
     expect([c.hours[22], c.hours[9], c.weekdays[5], c.weekdays[6]]).toEqual([
       2400, 1200, 2400, 1200,
     ])
-    expect(c).toMatchObject({ longest: 2400, totalSeconds: 3600, pagesPerHour: 60, readingDays: 2 })
+    expect(c).toMatchObject({
+      longest: 2400,
+      totalSeconds: 3600,
+      pagesPerHour: null,
+      readingDays: 2,
+    })
+    // Sin saber lo largo que es, no se inventa un ritmo (D-151).
+    expect(c.toMeasure).toMatchObject([{ fileId: a.file, name: 'a.epub' }])
+    books.saveText(a.file, [[0, null, 'x '.repeat(100 * 300)]])
+    // 25 de sus 100 páginas en una hora, aunque la pantalla se haya movido 60 veces.
+    expect(books.curiosities()).toMatchObject({
+      wordsPerMinute: 125,
+      pagesPerHour: 25,
+      toMeasure: [],
+    })
     // Un libro que solo se hojea se puede sacar de la media; sus horas se quedan (D-150).
     const b = add('Hojeado', 'b.epub')
+    books.saveText(b.file, [[0, null, 'x '.repeat(300 * 300)]])
     books.saveSession({
       id: 'sesion-hojeado-1',
       recordId: b.record,
@@ -148,13 +164,20 @@ describe('curiosidades (D-148)', () => {
       toFraction: 1,
       pages: 300,
     })
-    expect(books.curiosities().pagesPerHour).toBe(180)
+    expect(books.curiosities().pagesPerHour).toBe(163)
     books.setCounts(b.record, false)
     expect(books.curiosities()).toMatchObject({
-      pagesPerHour: 60,
+      pagesPerHour: 25,
       totalSeconds: 7200,
       spent: [
-        { title: 'Socialismo', seconds: 3600, pagesPerHour: 60, counts: true },
+        {
+          title: 'Socialismo',
+          seconds: 3600,
+          length: 100,
+          wordsPerMinute: 125,
+          pagesPerHour: 25,
+          counts: true,
+        },
         { title: 'Hojeado', seconds: 3600, pagesPerHour: 300, counts: false },
       ],
     })
@@ -163,6 +186,37 @@ describe('curiosidades (D-148)', () => {
     books.setCounts(b.record, true)
     expect(books.curiosities().pagesPerHour).toBe(300)
     expect(() => books.setCounts('no-existe', false)).toThrow()
+    // Un salto por el índice no son páginas leídas.
+    const j = add('Con salto', 'c.pdf')
+    books.setProgress({
+      recordId: j.record,
+      location: '1',
+      fraction: 0.9,
+      page: 180,
+      pages: 200,
+      chapter: null,
+    })
+    books.saveSession({
+      id: 'sesion-salto-1',
+      recordId: j.record,
+      startedAt: '2026-06-14T12:00:00Z',
+      endedAt: '2026-06-14T13:00:00Z',
+      seconds: 3600,
+      fromFraction: 0,
+      toFraction: 0.9,
+      pages: 2,
+    })
+    expect(books.curiosities().spent.find((x) => x.title === 'Con salto')).toMatchObject({
+      length: 200,
+      // Sin su texto (o escaneado) no hay palabras, pero sí páginas.
+      wordsPerMinute: null,
+      pagesPerHour: 6,
+    })
+    // Escaneado con cuatro palabras sueltas: tampoco.
+    const jump = () => books.curiosities().spent.find((x) => x.title === 'Con salto')
+    expect(books.curiosities().toMeasure).toMatchObject([{ fileId: j.file }])
+    books.saveText(j.file, [[1, null, 'Sello de la biblioteca']])
+    expect(jump()).toMatchObject({ wordsPerMinute: null, pagesPerHour: 6 })
     // Un cuarto del libro por hora: quedan 3 horas.
     expect(c.books).toMatchObject([{ title: 'Socialismo', left: 10_800 }])
   })

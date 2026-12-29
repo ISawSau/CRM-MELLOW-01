@@ -114,8 +114,8 @@ export interface ReadingCuriosities {
   /** El rato más largo sin parar, en segundos. */
   longest: number
   totalSeconds: number
-  totalPages: number
-  /** Media de los libros que cuentan. */
+  /** Medias de los libros que cuentan. */
+  wordsPerMinute: number | null
   pagesPerHour: number | null
   /** Días del último año en los que has leído. */
   readingDays: number
@@ -127,10 +127,16 @@ export interface ReadingCuriosities {
     recordId: string
     title: string
     seconds: number
+    /** Páginas que tiene (null: aún no se sabe). */
+    length: number | null
+    /** Null si no se saben sus palabras (un PDF escaneado no tiene texto). */
+    wordsPerMinute: number | null
     pagesPerHour: number | null
-    /** Cuenta para la media de páginas por hora. */
+    /** Cuenta para la media. */
     counts: boolean
   }[]
+  /** Libros leídos de los que falta contar las palabras. */
+  toMeasure: { fileId: string; name: string; size: number }[]
   /** Lo que queda de cada libro empezado, a tu ritmo. */
   books: { title: string; left: number; days: number | null }[]
 }

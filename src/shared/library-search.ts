@@ -50,6 +50,13 @@ export function tidyText(s: string): string {
     .trim()
 }
 
+/** Palabras de un texto ya limpio: lo que hay entre espacios, si lleva alguna letra o cifra. */
+export function countWords(s: string): number {
+  let n = 0
+  for (const w of s.split(' ')) if (/[0-9A-Za-z\u00c0-\u1fff\u2c00-\ud7ff]/.test(w)) n++
+  return n
+}
+
 /** Sin mayúsculas ni tildes, y con las mismas letras en los mismos sitios. */
 function fold(s: string): string {
   let low = s.toLowerCase()
