@@ -1,3 +1,9 @@
+## Novedades de la 0.28.2 · Tu velocidad de lectura, bien medida
+
+- **Palabras por minuto (ppm):** en «curiosidades», tu media y la de cada libro. No dependen de la pantalla ni del tamaño de la letra.
+- **Arreglado: las páginas por hora salían demasiado altas.** Contaba cada movimiento de la pantalla (en el móvil, varios por página), volver atrás y los saltos por el índice. Ahora cuenta lo que avanzas en el libro. Se corrige también lo que ya habías leído.
+- **Cuántas páginas tiene cada libro,** para que puedas comprobarlo. La primera vez tarda un poco en contar las palabras. En los PDF escaneados, que no tienen texto, solo salen páginas.
+
 ## Novedades de la 0.28.1 · Horas de cada libro
 
 - **Cuánto tiempo le has dedicado a cada libro:** en la Biblioteca, debajo del porcentaje, y en «curiosidades», de más a menos y con tus páginas por hora en cada uno. Cuenta también lo que ya habías leído.
