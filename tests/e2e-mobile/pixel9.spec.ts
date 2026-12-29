@@ -198,6 +198,34 @@ test('Biblioteca: buscar en todos los libros y curiosidades (D-147, D-148)', asy
   ])
   await expect(page.getByText('2 libros añadidos.')).toBeVisible({ timeout: 60_000 })
   await page.getByTestId('library-tab-todos').click()
+  // Unos ratos de lectura, para ver las horas de cada libro (D-150).
+  await page.evaluate(async () => {
+    const api = (window as unknown as { api: { invoke(c: string, i?: unknown): Promise<unknown> } })
+      .api
+    const r = (await api.invoke('data:query', { entity: 'libro', query: { filters: [] } })) as {
+      data: { id: string }[]
+    }
+    for (const [i, b] of r.data.entries()) {
+      const at = Date.now() - 20 * 3600_000
+      await api.invoke('books:saveSession', {
+        id: `sesion-pixel-${i}`,
+        recordId: b.id,
+        startedAt: new Date(at).toISOString(),
+        endedAt: new Date(at + 7200_000).toISOString(),
+        seconds: 6900 - i * 2400,
+        fromFraction: 0,
+        toFraction: 0.2,
+        pages: 60 + i * 200,
+      })
+    }
+  })
+  await expect(page.getByTestId('book-time').filter({ hasText: '1 h 55 min' })).toBeVisible()
+  // Entero, sin puntos suspensivos.
+  expect(
+    await page
+      .getByTestId('book-time')
+      .evaluateAll((els) => els.every((e) => e.scrollWidth <= e.clientWidth)),
+  ).toBe(true)
   await check('50-biblioteca')
   await page.getByTestId('library-find-open').click()
   await page.getByTestId('library-find-input').fill('a')
@@ -212,6 +240,9 @@ test('Biblioteca: buscar en todos los libros y curiosidades (D-147, D-148)', asy
   await page.getByTestId('reader-close').click()
   await page.getByTestId('library-find').getByRole('button', { name: 'Cerrar' }).click()
   await page.getByTestId('curiosities-open').click()
+  await expect(page.getByTestId('curious-book')).toHaveCount(2)
+  await page.getByTestId('curious-book').last().getByRole('checkbox').click()
+  await expect(page.getByTestId('curious-pace')).toBeVisible()
   await check('53-curiosidades')
   await page.keyboard.press('Escape')
 })

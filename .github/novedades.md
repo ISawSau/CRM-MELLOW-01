@@ -1,3 +1,9 @@
+## Novedades de la 0.28.1 · Horas de cada libro
+
+- **Cuánto tiempo le has dedicado a cada libro:** en la Biblioteca, debajo del porcentaje, y en «curiosidades», de más a menos y con tus páginas por hora en cada uno. Cuenta también lo que ya habías leído.
+- **Tú eliges qué libros cuentan para tu media** de páginas por hora: desmarca los que solo has hojeado. Sus horas se conservan.
+- **Arreglado:** al abrir un resultado de «Buscar dentro», a veces se movía la página por la que ibas y contaba como leído.
+
 ## Novedades de la 0.28.0 · Busca en todos tus libros
 
 - **Buscar dentro:** en la Biblioteca, busca una palabra o frase en todos tus libros a la vez y ve directo a la página. La primera vez los prepara; luego es al momento. Mirar un resultado no mueve la página por la que ibas.

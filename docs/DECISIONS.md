@@ -1493,3 +1493,13 @@ El usuario las quiere «en un sitio relativamente oculto, que no sea una funció
 - **Tarjeta «Tu semana» en Inicio,** solo el domingo (la que acaba) y el lunes (la anterior): el resto de la semana no ocupa sitio. Se quita como las demás.
 - **Un aviso el domingo desde las 18:00,** sin ningún dato (D-107), y solo si hay algo que contar.
 - **Tareas hechas:** las que están hechas y se tocaron por última vez esa semana; no se guarda cuándo se marcó cada una.
+
+### D-150 · Horas por libro y qué cuenta para la media (v0.28.1)
+
+Lo pide el usuario: ver el tiempo dedicado a un libro y poder dejar fuera de la media los que no ha leído de verdad.
+
+- **El tiempo sale en la portada y en Curiosidades,** desde los ratos de lectura ya guardados.
+- **La media de páginas por hora sale solo de los libros de la lista que cuentan,** así se puede comprobar. Un libro borrado deja de contar para la media; sus horas siguen en el total.
+- **Solo afecta a la media:** el total de horas, la racha y lo que queda de cada libro no cambian.
+- **Mirar un resultado de búsqueda** contaba los recolocados del lector como páginas pasadas: a veces movía la página guardada (0.28.0). Ahora hacen falta tres páginas con un rato en cada una, y hasta entonces no se apunta ni la página ni el rato.
+- **Un ajuste por libro** (`books.fueraDeMedia.<id>`), y no una lista: lo cambiado en dos equipos a la vez se junta.

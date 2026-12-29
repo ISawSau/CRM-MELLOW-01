@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { HITS_PER_BOOK, searchSections, tidyText } from '@shared/library-search'
+import { Peek } from '../../src/renderer/src/books/peek'
 import { weekToShow } from '@shared/week'
 import { BooksService } from '../../src/main/books/books-service'
 import { FinanceService } from '../../src/main/finance/finance-service'
@@ -82,6 +83,28 @@ describe('buscar en toda la biblioteca (D-147)', () => {
   })
 })
 
+describe('mirar un resultado no es leer (D-147)', () => {
+  it('recolocar el texto no cuenta; pasar páginas con calma, sí', () => {
+    let now = 0
+    const peek = new Peek(() => now)
+    // El lector se recoloca varias veces al abrir.
+    for (let i = 0; i < 10; i++) {
+      now += 200
+      expect(peek.moved(`sitio-${i}`)).toBe(false)
+    }
+    // Avisos repetidos del mismo sitio.
+    for (let i = 0; i < 10; i++) {
+      now += 5000
+      expect(peek.moved('sitio-9')).toBe(false)
+    }
+    expect(peek.moved('pagina-1')).toBe(false)
+    now += 40_000
+    expect(peek.moved('pagina-2')).toBe(false)
+    now += 40_000
+    expect(peek.moved('pagina-3')).toBe(true)
+  })
+})
+
 describe('curiosidades (D-148)', () => {
   it('horas, días, ritmo y lo que queda', async () => {
     const { books, add } = await setup()
@@ -113,6 +136,33 @@ describe('curiosidades (D-148)', () => {
       2400, 1200, 2400, 1200,
     ])
     expect(c).toMatchObject({ longest: 2400, totalSeconds: 3600, pagesPerHour: 60, readingDays: 2 })
+    // Un libro que solo se hojea se puede sacar de la media; sus horas se quedan (D-150).
+    const b = add('Hojeado', 'b.epub')
+    books.saveSession({
+      id: 'sesion-hojeado-1',
+      recordId: b.record,
+      startedAt: '2026-06-14T10:00:00Z',
+      endedAt: '2026-06-14T11:00:00Z',
+      seconds: 3600,
+      fromFraction: 0,
+      toFraction: 1,
+      pages: 300,
+    })
+    expect(books.curiosities().pagesPerHour).toBe(180)
+    books.setCounts(b.record, false)
+    expect(books.curiosities()).toMatchObject({
+      pagesPerHour: 60,
+      totalSeconds: 7200,
+      spent: [
+        { title: 'Socialismo', seconds: 3600, pagesPerHour: 60, counts: true },
+        { title: 'Hojeado', seconds: 3600, pagesPerHour: 300, counts: false },
+      ],
+    })
+    books.setCounts(a.record, false)
+    expect(books.curiosities().pagesPerHour).toBeNull()
+    books.setCounts(b.record, true)
+    expect(books.curiosities().pagesPerHour).toBe(300)
+    expect(() => books.setCounts('no-existe', false)).toThrow()
     // Un cuarto del libro por hora: quedan 3 horas.
     expect(c.books).toMatchObject([{ title: 'Socialismo', left: 10_800 }])
   })

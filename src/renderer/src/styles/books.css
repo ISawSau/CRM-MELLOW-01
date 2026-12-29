@@ -1075,3 +1075,33 @@
     height: 32px;
   }
 }
+
+.curious-books {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.curious-books li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.curious-books .check {
+  overflow-wrap: anywhere;
+}
+
+.curious-books .num {
+  display: grid;
+  justify-items: end;
+  white-space: nowrap;
+}
+
+.curious-books .num .faint {
+  font-size: var(--text-sm);
+}

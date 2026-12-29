@@ -256,6 +256,7 @@ Para leer libros dentro de la app, sobre todo en el móvil (D-123). Es para leer
   - tarjeta «Lectura» en Inicio;
   - al llegar al final, «¿Lo has terminado?» marca el libro como leído.
 - **Buscar en todos los libros (D-147):** «Buscar dentro» encuentra una palabra o frase en toda la biblioteca y abre el libro en ese sitio, sin mover la página por la que se iba. El texto se saca una vez por equipo.
+- **Horas de cada libro (D-150):** en su portada y en Curiosidades, donde se elige qué libros cuentan para la media de páginas por hora.
 - **Curiosidades (D-148):** hora y día de leer, ritmo y lo que queda de cada libro, en un enlace pequeño al final de la Biblioteca.
 - **Seguridad:** el ebook se pinta en un marco con otro origen y su propia CSP, sin acceso a la app ni a la red (D-123). Los PDF, con pdf.js, que no ejecuta su JavaScript. En Android la WebView deja cargar esos marcos internos (el del lector y los `blob:` de cada capítulo); cualquier otra navegación se abre fuera o no se carga (D-128).
 

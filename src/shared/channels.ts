@@ -116,6 +116,7 @@ export const IPC_CHANNELS = [
   'books:saveText',
   'books:searchAll',
   'books:curiosities',
+  'books:setCounts',
   'week:summary',
   'news:list',
   'news:refresh',

@@ -30,5 +30,6 @@ export function createBooksHandlers(
     'books:saveText': ({ fileId, sections }) => books.saveText(fileId, sections),
     'books:searchAll': ({ query }) => books.searchAll(query),
     'books:curiosities': () => books.curiosities(),
+    'books:setCounts': ({ recordId, counts }) => books.setCounts(recordId, counts),
   }
 }
