@@ -42,6 +42,7 @@ import type { PaneEvents, PaneHandle } from './panes'
 import { PdfPane } from './PdfPane'
 import type { ReaderBook } from './shelf'
 import { NO_SEARCH, SearchPanel, type SearchState } from './SearchPanel'
+import { Peek } from './peek'
 import { ReadingTracker } from './session'
 import { Speaker } from './speaker'
 import { registerFont } from './fonts'
@@ -212,7 +213,7 @@ export function Reader({
    * Abierto para mirar un resultado: no se mueve la página por la que ibas hasta que se nota
    * que te has quedado leyendo (unas páginas).
    */
-  const peek = useRef(find ? 0 : null)
+  const peek = useRef(find ? new Peek() : null)
   /** Resultado al que hay que ir en cuanto la búsqueda lo encuentre. */
   const wanted = useRef(find ?? null)
   const [speaking, setSpeaking] = useState<null | 'on' | 'pause'>(null)
@@ -391,7 +392,9 @@ export function Reader({
     onRelocate: (l) => {
       setLoc(l)
       lastLoc.current = l
-      if (peek.current !== null && !wanted.current && ++peek.current > 5) {
+      if (peek.current) {
+        // Mirar no guarda la página ni cuenta como lectura.
+        if (wanted.current || !peek.current.moved(l.cfi)) return
         peek.current = null
         void call('books:open', { recordId: book.id }).catch(() => {})
       }

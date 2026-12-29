@@ -34,10 +34,17 @@ import type { VaultService } from '../vault/vault-service'
  */
 
 const GOAL_KEY = 'books.goal'
+/** Uno por libro, para que lo cambiado en dos equipos se junte (D-150). */
+const OFF_AVERAGE = 'books.fueraDeMedia.'
 const PREFS_KEY = (device: 'escritorio' | 'movil') => `books.prefs.${device}`
 /** Un día cuenta para la racha con al menos un minuto de lectura. */
 const STREAK_MIN_SECONDS = 60
 const DAYS_SHOWN = 365
+
+/** Páginas por hora, o null si se ha leído menos de `min` segundos. */
+function pace(seconds: number, pages: number, min: number): number | null {
+  return seconds >= min && pages > 0 ? Math.round(pages / (seconds / 3600)) : null
+}
 
 interface ProgressRow {
   record_id: string
@@ -293,6 +300,7 @@ export class BooksService {
     let longest = 0
     let seconds = 0
     let pages = 0
+    const perBook = new Map<string, { seconds: number; pages: number }>()
     for (const r of rows) {
       const h = Number(hourOf.format(new Date(r.at)))
       if (h >= 0 && h < 24) hours[h]! += r.seconds
@@ -302,9 +310,32 @@ export class BooksService {
       longest = Math.max(longest, r.seconds)
       seconds += r.seconds
       pages += r.pages
+      const b = perBook.get(r.id) ?? { seconds: 0, pages: 0 }
+      perBook.set(r.id, { seconds: b.seconds + r.seconds, pages: b.pages + r.pages })
     }
     const s = this.stats()
-    const titles = new Map(this.shelf().map((b) => [b.id, b.title]))
+    const titles = new Map(
+      this.vault.data.query(BOOK_ENTITY, { filters: [] }).map((b) => [b.id, b.title]),
+    )
+    const spent = [...perBook]
+      .flatMap(([recordId, b]) => {
+        const title = titles.get(recordId)
+        if (!title || b.seconds < 60) return []
+        return [
+          {
+            recordId,
+            title,
+            seconds: b.seconds,
+            pagesPerHour: pace(b.seconds, b.pages, 300),
+            counts: this.read(OFF_AVERAGE + recordId) !== true,
+            pages: b.pages,
+          },
+        ]
+      })
+      .sort((a, b) => b.seconds - a.seconds)
+    // La media sale solo de los libros de esta lista que cuentan: se puede comprobar a ojo.
+    const counted = spent.filter((b) => b.counts)
+    const sum = (k: 'seconds' | 'pages') => counted.reduce((n, b) => n + b[k], 0)
     const progress = new Map(this.allProgress().map((p) => [p.recordId, p.fraction]))
     const last = [...new Set(s.days.filter((d) => d.seconds > 0).map((d) => d.day))]
     const recent = s.days.slice(-30).reduce((n, d) => n + d.seconds, 0) / 30
@@ -315,7 +346,8 @@ export class BooksService {
       totalSeconds: seconds,
       totalPages: pages,
       // Con menos de media hora no hay ritmo fiable.
-      pagesPerHour: seconds >= 1800 && pages > 0 ? Math.round(pages / (seconds / 3600)) : null,
+      pagesPerHour: pace(sum('seconds'), sum('pages'), 1800),
+      spent: spent.map(({ pages: _, ...b }) => b),
       readingDays: last.length,
       bestStreak: s.bestStreak,
       perDay: Math.round(recent),
@@ -332,6 +364,14 @@ export class BooksService {
         .sort((a, b) => a.left - b.left)
         .slice(0, 5),
     }
+  }
+
+  /** Que un libro cuente o no para la media de páginas por hora (D-150). */
+  setCounts(recordId: string, counts: boolean): void {
+    this.requireBook(recordId)
+    this.write(OFF_AVERAGE + recordId, !counts)
+    this.touched()
+    this.opts.onChange?.()
   }
 
   // --- Ratos de lectura ----------------------------------------------------------------

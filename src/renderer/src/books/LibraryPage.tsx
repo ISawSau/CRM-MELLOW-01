@@ -71,10 +71,13 @@ function toBook(
 
 function BookCard({
   book,
+  seconds,
   onRead,
   onDetails,
 }: {
   book: ShelfBook
+  /** Tiempo leyéndolo (D-150). */
+  seconds: number
   onRead: () => void
   onDetails: () => void
 }) {
@@ -115,6 +118,11 @@ function BookCard({
               ? percentLabel(fraction)
               : t('Sin empezar')}
         </span>
+        {seconds >= 60 && (
+          <span className="faint num book-time" data-testid="book-time">
+            {durationLabel(seconds)}
+          </span>
+        )}
       </span>
       <button
         type="button"
@@ -147,6 +155,7 @@ export function LibraryPage({
   const records = useRecords(BOOK_ENTITY, { filters: [], match: 'all', sorts: NO_SORT })
   const progress = useBookProgress()
   const stats = useReadingStats()
+  const spent = new Map(stats.data?.books.map((b) => [b.recordId, b.seconds]))
   const readerUrl = useReaderUrl()
   const [tab, setTab] = useState<Tab>('leyendo')
   const [reading, setReading] = useState<ShelfBook | null>(null)
@@ -439,6 +448,7 @@ export function LibraryPage({
               <BookCard
                 key={b.id}
                 book={b}
+                seconds={spent.get(b.id) ?? 0}
                 onRead={() => setReading(b)}
                 onDetails={() => onOpenRecord(b.id)}
               />

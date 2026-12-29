@@ -4,8 +4,8 @@ export const reading: Record<string, string> = {
   Curiosidades: 'Curiosities',
   'Lee un rato y aquí saldrán cosas curiosas sobre cómo lees.':
     'Read for a while and curious things about how you read will show up here.',
-  'Has leído {time} en total, en {days} días distintos del último año.':
-    'You have read {time} in total, on {days} different days in the last year.',
+  'Has leído {time} en total, en {n} días distintos del último año.':
+    'You have read {time} in total, on {n} different days in the last year.',
   'Tu hora de leer son las {h}:00 y tu día, el {day}.':
     'Your reading hour is {h}:00 and your day is {day}.',
   'Tu rato más largo sin parar: {time}.': 'Your longest stretch without stopping: {time}.',
@@ -50,4 +50,12 @@ export const reading: Record<string, string> = {
   '{n} atrasada': '{n} overdue',
   '{n} atrasadas': '{n} overdue',
   'Tu semana (domingos y lunes)': 'Your week (Sundays and Mondays)',
+  'Tiempo en cada libro': 'Time in each book',
+  'Desmarca los que no quieras en tu media de páginas por hora. Sus horas se conservan.':
+    'Untick the ones you do not want in your pages-per-hour average. Their hours are kept.',
+  '«{title}» cuenta para la media': '“{title}” counts towards the average',
+  '{n} pág./h': '{n} pages/h',
+  'Ver los {n} libros': 'See all {n} books',
+  'Has leído {time} en total, en {n} día del último año.':
+    'You have read {time} in total, on {n} day in the last year.',
 }

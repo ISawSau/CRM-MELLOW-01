@@ -392,6 +392,7 @@ export const ipcSchemas = {
   }),
   'books:searchAll': z.object({ query: z.string().trim().min(2).max(200) }),
   'books:curiosities': z.void(),
+  'books:setCounts': z.object({ recordId: z.string().min(1).max(100), counts: z.boolean() }),
   'week:summary': z.void(),
   'news:list': z.void(),
   'news:refresh': z.object({ force: z.boolean() }),
@@ -564,6 +565,7 @@ export interface IpcOutputs {
   'books:saveText': void
   'books:searchAll': LibraryResult[]
   'books:curiosities': ReadingCuriosities
+  'books:setCounts': void
   'week:summary': WeekSummary
   'news:list': NewsList
   'news:refresh': void

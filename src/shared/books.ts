@@ -115,12 +115,22 @@ export interface ReadingCuriosities {
   longest: number
   totalSeconds: number
   totalPages: number
+  /** Media de los libros que cuentan. */
   pagesPerHour: number | null
   /** Días del último año en los que has leído. */
   readingDays: number
   bestStreak: number
   /** Media de los últimos 30 días, en segundos. */
   perDay: number
+  /** Tiempo dedicado a cada libro, de más a menos (D-150). */
+  spent: {
+    recordId: string
+    title: string
+    seconds: number
+    pagesPerHour: number | null
+    /** Cuenta para la media de páginas por hora. */
+    counts: boolean
+  }[]
   /** Lo que queda de cada libro empezado, a tu ritmo. */
   books: { title: string; left: number; days: number | null }[]
 }

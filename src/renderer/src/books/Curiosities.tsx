@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import type { ReadingCuriosities } from '@shared/books'
 import { formatNumber } from '@shared/format'
 import { intlLocale, t, tn } from '@shared/i18n'
 import { call } from '../lib/ipc'
 import { Dialog } from '../ui/Dialog'
+import { useToast } from '../ui/Toast'
 import { durationLabel } from './format'
 
 function Bars({ values, labels, title }: { values: number[]; labels: string[]; title: string }) {
@@ -23,6 +26,53 @@ function Bars({ values, labels, title }: { values: number[]; labels: string[]; t
         ))}
       </div>
     </figure>
+  )
+}
+
+const SHOWN = 8
+
+/** Horas de cada libro, y cuáles cuentan para la media de páginas por hora (D-150). */
+function Spent({ books }: { books: ReadingCuriosities['spent'] }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [all, setAll] = useState(false)
+  const set = (recordId: string, counts: boolean) =>
+    call('books:setCounts', { recordId, counts })
+      .then(() => qc.invalidateQueries({ queryKey: ['books', 'curiosities'] }))
+      .catch(() => toast.show(t('No se ha podido guardar.'), 'error'))
+  return (
+    <>
+      <h3 className="panel-subtitle">{t('Tiempo en cada libro')}</h3>
+      <p className="faint">
+        {t('Desmarca los que no quieras en tu media de páginas por hora. Sus horas se conservan.')}
+      </p>
+      <ul className="curious-books">
+        {(all ? books : books.slice(0, SHOWN)).map((b) => (
+          <li key={b.recordId} data-testid="curious-book">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={b.counts}
+                aria-label={t('«{title}» cuenta para la media', { title: b.title })}
+                onChange={(e) => void set(b.recordId, e.target.checked)}
+              />
+              <span>{b.title}</span>
+            </label>
+            <span className="num">
+              <strong>{durationLabel(b.seconds)}</strong>
+              <span className="faint">
+                {b.pagesPerHour !== null && t('{n} pág./h', { n: formatNumber(b.pagesPerHour, 0) })}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!all && books.length > SHOWN && (
+        <button type="button" className="btn-link" onClick={() => setAll(true)}>
+          {t('Ver los {n} libros', { n: books.length })}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -48,10 +98,12 @@ export function Curiosities({ onClose }: { onClose: () => void }) {
         <>
           <ul className="curious-facts">
             <li>
-              {t('Has leído {time} en total, en {days} días distintos del último año.', {
-                time: durationLabel(c.totalSeconds),
-                days: c.readingDays,
-              })}
+              {tn(
+                c.readingDays,
+                'Has leído {time} en total, en {n} día del último año.',
+                'Has leído {time} en total, en {n} días distintos del último año.',
+                { time: durationLabel(c.totalSeconds) },
+              )}
             </li>
             <li>
               {t('Tu hora de leer son las {h}:00 y tu día, el {day}.', {
@@ -61,12 +113,13 @@ export function Curiosities({ onClose }: { onClose: () => void }) {
             </li>
             <li>{t('Tu rato más largo sin parar: {time}.', { time: durationLabel(c.longest) })}</li>
             {c.pagesPerHour !== null && (
-              <li>
+              <li data-testid="curious-pace">
                 {t('Lees unas {n} páginas por hora.', { n: formatNumber(c.pagesPerHour, 0) })}
               </li>
             )}
             <li>{tn(c.bestStreak, 'Tu mejor racha: {n} día.', 'Tu mejor racha: {n} días.')}</li>
           </ul>
+          {c.spent.length > 0 && <Spent books={c.spent} />}
           <Bars
             title={t('A qué hora lees')}
             values={c.hours}
