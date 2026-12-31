@@ -32,6 +32,7 @@ import {
   type ImportPreview,
   type SubscriptionList,
 } from './finance'
+import { onlineQuerySchema, type OnlineResult } from './dictionary'
 import type { LibraryResult } from './library-search'
 import type { WeekSummary } from './week'
 import { marketSettingsSchema, type Markets, type MarketSettings } from './markets'
@@ -394,6 +395,7 @@ export const ipcSchemas = {
   'books:curiosities': z.void(),
   'books:setCounts': z.object({ recordId: z.string().min(1).max(100), counts: z.boolean() }),
   'week:summary': z.void(),
+  'dict:online': onlineQuerySchema,
   'news:list': z.void(),
   'news:refresh': z.object({ force: z.boolean() }),
   'news:setSettings': newsSettingsSchema,
@@ -567,6 +569,7 @@ export interface IpcOutputs {
   'books:curiosities': ReadingCuriosities
   'books:setCounts': void
   'week:summary': WeekSummary
+  'dict:online': OnlineResult
   'news:list': NewsList
   'news:refresh': void
   'news:setSettings': NewsSettings

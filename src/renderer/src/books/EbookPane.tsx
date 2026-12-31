@@ -37,6 +37,7 @@ export function EbookPane({
     search: (id, query) => frame.current?.post({ type: 'search', id, query }),
     goToMatch: (m) => frame.current?.post({ type: 'goToMatch', cfi: m.target }),
     speak: (to) => frame.current?.post({ type: 'speak', to }),
+    select: (on) => frame.current?.post({ type: 'select', on }),
   }))
 
   // El libro se abre una vez; la apariencia se cambia sin volver a abrirlo.
@@ -48,7 +49,8 @@ export function EbookPane({
     let cancelled = false
     const off = f.on((m) => {
       const ev = eventsRef.current
-      if (m.type === 'opened') ev.onOpened({ toc: m.toc, sectionFractions: m.sectionFractions })
+      if (m.type === 'opened')
+        ev.onOpened({ toc: m.toc, sectionFractions: m.sectionFractions, lang: m.lang })
       else if (m.type === 'relocate') {
         ev.onRelocate({
           cfi: m.cfi,
@@ -66,6 +68,7 @@ export function EbookPane({
       else if (m.type === 'key' && m.key === 'Find') ev.onFind?.()
       else if (m.type === 'found') ev.onFound?.(m)
       else if (m.type === 'note') ev.onNote?.(m)
+      else if (m.type === 'word') ev.onWord?.(m)
       else if (m.type === 'jump') ev.onJump?.()
       else if (m.type === 'speech') ev.onSpeech?.(m)
       else if (m.type === 'error') ev.onError(m.message)

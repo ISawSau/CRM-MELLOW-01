@@ -1,6 +1,7 @@
 import 'foliate-js/view.js'
 // Solo tipos de @shared/books: así el marco no carga zod ni el resto de la app.
 import type { BundledFont } from '@shared/books'
+import { cleanWord, wordAt } from '@shared/dictionary'
 import { findText } from '@shared/text-search'
 import { BUNDLED_FAMILY, dataUrlBytes, loadFontFaces } from '../books/fonts'
 import type {
@@ -83,6 +84,8 @@ const parentOrigin = location.ancestorOrigins?.[0] ?? '*'
 const send = (msg: FromFrame, transfer: Transferable[] = []) =>
   parent.postMessage(msg, parentOrigin, transfer)
 
+/** El idioma que declara el libro. */
+const languageOf = (x: unknown): string | null => languageMap(Array.isArray(x) ? x[0] : x)
 const languageMap = (x: unknown): string | null => {
   if (!x) return null
   if (typeof x === 'string') return x
@@ -323,6 +326,7 @@ function watchTaps(doc: Document): void {
     const moved = Math.hypot(e.screenX - start.x, e.screenY - start.y)
     const long = Date.now() - start.t > 600
     start = null
+    if (selecting) return void pickWord(doc, e, moved > 12)
     if (moved > 12 || long) return
     if ((e.target as Element | null)?.closest?.('a[href]')) return
     if (doc.getSelection()?.toString()) return
@@ -396,6 +400,8 @@ async function noteText(v: FoliateView, href: string): Promise<string | null> {
 
 function onLinkClick(v: FoliateView, e: Event): void {
   const { a, href } = (e as CustomEvent<{ a: Element; href: string }>).detail
+  // Eligiendo palabras, la de un enlace también se elige.
+  if (selecting) return e.preventDefault()
   const follow = () => {
     send({ type: 'jump' })
     void v.goTo(href)
@@ -506,6 +512,73 @@ async function goToMatch(cfi: string): Promise<void> {
   await view.goTo(cfi)
   marked = cfi
   await view.addAnnotation({ value: MARK + cfi })
+}
+
+// --- Elegir palabras (D-152) ---------------------------------------------------------------
+
+let selecting = false
+
+/** La palabra (o las pocas palabras arrastradas) que hay donde se ha tocado. */
+async function pickWord(doc: Document, e: PointerEvent, dragged: boolean): Promise<void> {
+  const v = view
+  const index = v?.renderer.getContents?.().find((c) => c.doc === doc)?.index
+  if (!v || index === undefined) return
+  const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
+  const low = (frame?.top ?? 0) + e.clientY > innerHeight / 2
+  const sel = doc.getSelection()
+  const chosen = sel?.toString().trim() ?? ''
+  let range: Range | null = null
+  if (chosen && sel?.rangeCount) {
+    // Arrastrar para elegir una expresión corta; un párrafo no se busca.
+    if (chosen.split(/\s+/).length <= 5) range = sel.getRangeAt(0).cloneRange()
+    sel.removeAllRanges()
+  } else if (dragged) return
+  else range = wordRange(doc, e.clientX, e.clientY)
+  clearMark()
+  const word = range ? cleanWord(range.toString()) : ''
+  if (!range || !word) return send({ type: 'word', word: null, low })
+  send({ type: 'word', word, low })
+  const cfi = v.getCFI(index, range)
+  marked = cfi
+  await v.addAnnotation({ value: MARK + cfi })
+}
+
+function wordRange(doc: Document, x: number, y: number): Range | null {
+  const at = doc.caretPositionFromPoint?.(x, y)
+  const old = at ? null : doc.caretRangeFromPoint?.(x, y)
+  const node = at?.offsetNode ?? old?.startContainer
+  if (!node) return null
+  // El capítulo seguido: una palabra puede ir en varios trozos (letra capital, negrita).
+  const { parts, nodes } = textNodes(doc)
+  const n = nodes.indexOf(node as Text)
+  if (n < 0) return null
+  const starts: number[] = []
+  let total = 0
+  for (const p of parts) {
+    starts.push(total)
+    total += p.length
+  }
+  const found = wordAt(parts.join(''), starts[n]! + (at?.offset ?? old?.startOffset ?? 0))
+  if (!found) return null
+  const place = (pos: number, end: boolean): [Text, number] | null => {
+    for (let i = 0; i < parts.length; i++) {
+      const last = starts[i]! + parts[i]!.length
+      if (nodes[i] && (end ? pos <= last && pos > starts[i]! : pos < last && pos >= starts[i]!))
+        return [nodes[i]!, pos - starts[i]!]
+    }
+    return null
+  }
+  const from = place(found[0], false)
+  const to = place(found[1], true)
+  if (!from || !to) return null
+  const range = doc.createRange()
+  range.setStart(...from)
+  range.setEnd(...to)
+  // Al tocar un margen, el sitio más cercano es una palabra que no se ha tocado.
+  const near = [...range.getClientRects()].some(
+    (r) => x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6,
+  )
+  return near ? range : null
 }
 
 // --- Leer en voz alta (D-137) --------------------------------------------------------------
@@ -655,6 +728,7 @@ async function open(msg: Extract<ToFrame, { type: 'open' }>): Promise<void> {
   // Enlaces a webs: los abre la app fuera (si son https); los internos, el lector.
   v.addEventListener('external-link', (e) => {
     e.preventDefault()
+    if (selecting) return
     send({ type: 'link', href: String((e as CustomEvent<{ href: string }>).detail.href) })
   })
   applyStyle(msg.style)
@@ -670,6 +744,7 @@ async function open(msg: Extract<ToFrame, { type: 'open' }>): Promise<void> {
     }),
     sectionFractions: v.getSectionFractions(),
     dir: v.book.dir === 'rtl' ? 'rtl' : 'ltr',
+    lang: languageOf(v.book.metadata?.language),
     fixedLayout: v.book.rendition?.layout === 'pre-paginated',
   })
 }
@@ -686,7 +761,7 @@ async function inspect(msg: Extract<ToFrame, { type: 'inspect' }>): Promise<void
     seriesNumber: Number.isFinite(position) && position > 0 ? position : null,
     title: languageMap(m.title),
     author: contributor(m.author),
-    language: Array.isArray(m.language) ? languageMap(m.language[0]) : languageMap(m.language),
+    language: languageOf(m.language),
     cover,
     coverType: blob?.type || null,
   }
@@ -736,6 +811,10 @@ addEventListener('message', (e: MessageEvent<ToFrame>) => {
       break
     case 'inspect':
       inspect(msg).catch(fail)
+      break
+    case 'select':
+      selecting = msg.on
+      clearMark()
       break
     case 'text':
       texts(msg).catch(fail)

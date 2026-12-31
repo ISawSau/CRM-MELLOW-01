@@ -109,6 +109,7 @@ async function main(): Promise<void> {
             ecb: process.env['CRM_TEST_ECB_URL'] ?? null,
             news: process.env['CRM_TEST_NEWS_URL'] ?? null,
             markets: process.env['CRM_TEST_MARKETS_URL'] ?? null,
+            dictionary: process.env['CRM_TEST_DICT_URL'] ?? null,
           },
         }
       : {}),

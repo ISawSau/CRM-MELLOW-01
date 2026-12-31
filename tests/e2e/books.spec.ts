@@ -2,6 +2,9 @@ import { expect, test, type Frame, type Page } from '@playwright/test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Server } from 'node:http'
+import { wordPlace } from '../support/word-place'
+import { fakeNews } from '../support/fake-news'
 import { makeEpub, makePdf } from '../support/books'
 import { collectConsoleErrors, createVaultAndEnter, launchApp, type Launched } from './app'
 
@@ -13,6 +16,7 @@ let ctx: Launched
 let page: Page
 let errors: string[]
 let parent: string
+let server: Server
 let dir: string
 const shots = process.env['E2E_SHOTS']
 
@@ -52,7 +56,9 @@ test.beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'crm-e2e-libros-archivos-'))
   writeFileSync(join(dir, 'libro.epub'), makeEpub())
   writeFileSync(join(dir, 'manual.pdf'), await makePdf())
-  ctx = await launchApp()
+  const fake = await fakeNews()
+  server = fake.server
+  ctx = await launchApp([], undefined, { CRM_TEST_DICT_URL: fake.url })
   page = ctx.page
   errors = collectConsoleErrors(page)
   await createVaultAndEnter(ctx, parent)
@@ -60,6 +66,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await ctx.close()
+  server?.close()
   rmSync(parent, { recursive: true, force: true })
   rmSync(dir, { recursive: true, force: true })
 })
@@ -378,6 +385,76 @@ test('el PDF de la ficha se ve en el visor de archivos (D-134)', async () => {
   await shot('52b-visor-pdf')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
+})
+
+test('diccionario: tocar una palabra del ebook (D-152)', async () => {
+  await page.getByTestId('library-tab-todos').click()
+  await page
+    .getByTestId('book-card')
+    .filter({ hasText: 'Libro de prueba' })
+    .getByRole('button', { name: /Leer/ })
+    .click()
+  await chapterFrame()
+  await expect(page.getByTestId('reader-page')).toHaveText(/\d/)
+  await page.getByTestId('reader-select').click()
+  await expect(page.getByTestId('reader-selecting')).toBeVisible()
+  const pageText = await page.getByTestId('reader-page').textContent()
+  const tap = async (word: string) => {
+    const { x, y } = await wordPlace(page, await chapterFrame(), word)
+    await page.mouse.click(x, y)
+    await expect(page.getByTestId('dict-word')).toHaveText(word)
+  }
+  // El libro dice que está en español: eso se busca en internet.
+  await tap('dolor')
+  await expect(page.getByTestId('dict-lang-es')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('dict-body')).toContainText('No se ha encontrado')
+  // En inglés está en el diccionario del equipo; con más y traducción en internet.
+  await page.getByTestId('dict-lang-en').click()
+  await expect(page.getByTestId('dict-entry')).toContainText('painful grief')
+  await shot('80-diccionario')
+  await page.getByTestId('dict-more').click()
+  await expect(page.getByTestId('dict-translations')).toContainText('dolor, pena')
+  // Lo que no está en el equipo se busca solo.
+  await tap('ipsum')
+  await expect(page.getByTestId('dict-entry')).toContainText('only online')
+  await shot('80b-diccionario-internet')
+  // Ni se ha pasado página ni se sale del libro: Escape cierra la ficha y luego el modo.
+  await expect(page.getByTestId('reader-page')).toHaveText(pageText!)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('dict-card')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('reader-selecting')).toHaveCount(0)
+  await expect(page.getByTestId('reader')).toBeVisible()
+  await page.getByTestId('reader-close').click()
+})
+
+test('diccionario: tocar una palabra del PDF (D-152)', async () => {
+  await page
+    .getByTestId('book-card')
+    .filter({ hasText: 'Manual en PDF' })
+    .getByRole('button', { name: /Leer/ })
+    .click()
+  const canvas = page.getByTestId('reader-pdf').locator('canvas').first()
+  await expect(canvas).toBeVisible({ timeout: 20_000 })
+  await page.getByTestId('reader-select').click()
+  // La página mide 420×595: «Linea 1 de la pagina» está a 40 y 480 puntos de abajo.
+  const at = async (x: number, y: number) => {
+    const box = (await canvas.boundingBox())!
+    await page.mouse.click(box.x + (x / 420) * box.width, box.y + ((595 - y) / 595) * box.height)
+  }
+  await at(52, 484)
+  await expect(page.getByTestId('dict-word')).toHaveText('Linea')
+  await expect(page.getByTestId('dict-entry')).toContainText('A line, in the tests.')
+  await shot('81-diccionario-pdf')
+  // «la» y «pagina», más a la derecha en el mismo trozo de texto.
+  await at(104, 484)
+  await expect(page.getByTestId('dict-word')).toHaveText('la')
+  await at(125, 464)
+  await expect(page.getByTestId('dict-word')).toHaveText('pagina')
+  // Fuera del texto se cierra.
+  await at(380, 100)
+  await expect(page.getByTestId('dict-card')).toHaveCount(0)
+  await page.getByTestId('reader-close').click()
 })
 
 test('buscar en todos los libros: va al sitio y no mueve la página por la que ibas (D-147)', async () => {

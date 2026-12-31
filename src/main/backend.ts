@@ -10,6 +10,7 @@ import type { Platform } from './platform'
 import { SyncService } from './sync/sync-service'
 import { isVaultFolder } from './vault/vault-file'
 import { VaultService } from './vault/vault-service'
+import { DictionaryService } from './dictionary-service'
 import { WeekService } from './week-service'
 import { MarketService } from './markets/market-service'
 import { NewsService } from './news/news-service'
@@ -28,6 +29,7 @@ export interface BackendOptions {
     ecb?: string | null | undefined
     news?: string | null | undefined
     markets?: string | null | undefined
+    dictionary?: string | null | undefined
   }
   /**
    * API de la última versión de GitHub (D-114). Sin indicar, la oficial; null la
@@ -117,6 +119,9 @@ export function createBackend(o: BackendOptions): Backend {
     onChange: () => emit('finance:changed', null),
     ecbUrl: urls.ecb !== undefined ? urls.ecb : platform.isPackaged() ? undefined : null,
   })
+  const dictionary = new DictionaryService(
+    urls.dictionary !== undefined ? urls.dictionary : platform.isPackaged() ? undefined : null,
+  )
   const week = new WeekService(vault, books, finance, news)
   const sync = new SyncService(vault, {
     hostname: o.hostname,
@@ -200,6 +205,7 @@ export function createBackend(o: BackendOptions): Backend {
     news,
     markets,
     week,
+    dictionary,
     readerUrl: o.readerUrl,
     lockWithSync,
     platform,

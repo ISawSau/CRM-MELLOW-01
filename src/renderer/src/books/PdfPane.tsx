@@ -4,7 +4,7 @@ import { t } from '@shared/i18n'
 import type { FileRef } from '@shared/data/fields'
 import type { ReaderTocItem } from '@shared/reader-messages'
 import { findText } from '@shared/text-search'
-import { markPdfPage, openPdf, pdfOutline, pdfPageText, renderPdfPage } from './pdf'
+import { markPdfPage, openPdf, pdfOutline, pdfPageText, pdfWordAt, renderPdfPage } from './pdf'
 import type { PaneEvents, PaneHandle } from './panes'
 
 /**
@@ -74,6 +74,27 @@ export function PdfPane({
 
   const chapterOf = (n: number) =>
     [...chapters.current].reverse().find((c) => c.page <= n)?.label ?? null
+
+  /** Modo selección (D-152): la palabra que hay donde se ha tocado. */
+  const selecting = useRef(false)
+  const unmark = useRef<(() => void) | null>(null)
+  const picked = useRef(0)
+  const pick = async (target: EventTarget, x: number, y: number) => {
+    const id = ++picked.current
+    unmark.current?.()
+    unmark.current = null
+    const low = y > window.innerHeight / 2
+    const canvas = target instanceof HTMLCanvasElement ? target : null
+    if (!doc || !canvas) return eventsRef.current.onWord?.({ word: null, low })
+    const n = Number(canvas.closest<HTMLElement>('[data-page]')?.dataset['page']) || pageRef.current
+    const r = canvas.getBoundingClientRect()
+    const at = { x: (x - r.left) / r.width, y: (y - r.top) / r.height }
+    const found = await pdfWordAt(doc, n, canvas, CROP[crop] ?? 0, at).catch(() => null)
+    if (id !== picked.current || !selecting.current) return
+    if (found && !found.text) return eventsRef.current.onNoText?.()
+    if (found?.word) unmark.current = found.mark()
+    eventsRef.current.onWord?.({ word: found?.word ?? null, low })
+  }
 
   const search = async (id: number, text: string) => {
     searchId.current = id
@@ -205,6 +226,11 @@ export function PdfPane({
       else setPage(n)
     },
     speak: (to) => void speak(to),
+    select: (on) => {
+      selecting.current = on
+      unmark.current?.()
+      unmark.current = null
+    },
   }))
 
   // --- Página a página ---------------------------------------------------------------
@@ -292,7 +318,9 @@ export function PdfPane({
       go(dx < 0 ? 1 : -1)
       return
     }
-    if (Math.hypot(dx, dy) > 12 || Date.now() - g.t > 600) return
+    if (Math.hypot(dx, dy) > 12) return
+    if (selecting.current) return void pick(e.target, e.clientX, e.clientY)
+    if (Date.now() - g.t > 600) return
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const x = e.clientX - rect.left
     const third = rect.width / 3
@@ -388,7 +416,7 @@ export function PdfPane({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={(e) => pointers.current.delete(e.pointerId)}
-          onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
+          onDoubleClick={() => !selecting.current && setZoom((z) => (z > 1 ? 1 : 2))}
         >
           <div className="pdf-stage" ref={stage} />
         </div>
