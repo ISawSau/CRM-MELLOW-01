@@ -10,7 +10,7 @@ La interfaz está en español de España y en inglés británico; el idioma se e
 
 ## Qué hace
 
-- **Biblioteca y lector de libros:** PDF, EPUB, MOBI, AZW3, FB2 y CBZ (sin DRM), cifrados y sincronizados con el móvil. Lector a pantalla completa pensado para el móvil (toques o deslizar, botones de volumen, temas, letras legibles hasta el 400 %, PDF escaneados más nítidos), vuelves donde lo dejaste en cualquier equipo, racha y objetivo anual. Busca en todos los libros a la vez. Los ebooks se abren en un marco aislado que no puede ejecutar los scripts del libro ni llegar a la app.
+- **Biblioteca y lector de libros:** PDF, EPUB, MOBI, AZW3, FB2 y CBZ (sin DRM), cifrados y sincronizados con el móvil. Lector a pantalla completa pensado para el móvil (toques o deslizar, botones de volumen, temas, letras legibles hasta el 400 %, PDF escaneados más nítidos), vuelves donde lo dejaste en cualquier equipo, racha y objetivo anual. Busca en todos los libros a la vez. Diccionario de inglés sin conexión al tocar una palabra. Los ebooks se abren en un marco aislado que no puede ejecutar los scripts del libro ni llegar a la app.
 - **Tareas** con tablero, listas, calendario, repeticiones y listas de comprobación; **notas** con formato y **contactos**.
 - **Finanzas:** ingresos, gastos y ahorro por meses, con un aviso mensual, historial y cambio de moneda del BCE.
 - **Mercados:** oro, plata, tus criptomonedas favoritas y la temperatura de la economía con datos oficiales.
@@ -23,7 +23,7 @@ La interfaz está en español de España y en inglés británico; el idioma se e
 
 - Todo vive en la carpeta de la bóveda que elijas. La base de datos es SQLite cifrada con SQLCipher 4 y los archivos adjuntos van cifrados con AES-256-GCM. La contraseña pasa por Argon2id y hay una clave de recuperación por si la olvidas.
 - Los tokens de Google solo se guardan dentro de la base de datos cifrada.
-- Sin telemetría. Las únicas conexiones son a Google (si conectas Drive), al BCE y Eurostat (otras monedas e inflación), a los medios de Noticias y a las fuentes de Mercados (públicas, sin enviar nada tuyo) y, salvo que lo desactives, una consulta a los Releases de GitHub de este repositorio para saber si hay versión nueva.
+- Sin telemetría. Las únicas conexiones son a Google (si conectas Drive), al BCE y Eurostat (otras monedas e inflación), a los medios de Noticias y a las fuentes de Mercados (públicas, sin enviar nada tuyo), al diccionario en internet (solo la palabra que tocas, si no está en el del equipo; se puede apagar) y, salvo que lo desactives, una consulta a los Releases de GitHub de este repositorio para saber si hay versión nueva.
 - Electron endurecido: aislamiento de contexto, sandbox, sin Node en la interfaz, CSP estricta y los enlaces externos se abren en tu navegador.
 
 ## Instalar
@@ -103,3 +103,7 @@ Es una herramienta personal que se comparte tal cual. Los fallos y las sugerenci
 Las licencias de los tipos de letra están en [`build/licencias/`](build/licencias/LEEME.txt).
 
 Mellow Reader no está afiliado a Google ni cuenta con su respaldo.
+
+## Diccionario
+
+Sin conexión: [Open English WordNet](https://en-word.net) (CC BY 4.0), que sale de WordNet (Universidad de Princeton). En internet: [FreeDictionaryAPI.com](https://freedictionaryapi.com), con datos de [Wiktionary](https://www.wiktionary.org) (CC BY-SA 4.0).

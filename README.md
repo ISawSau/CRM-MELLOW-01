@@ -10,7 +10,7 @@ The interface is in Spanish (Spain) and English (UK); you pick the language on t
 
 ## What it does
 
-- **Book library and reader:** PDF, EPUB, MOBI, AZW3, FB2 and CBZ (DRM-free), stored encrypted and synced to your phone; a full-screen reader built for mobile (tap or swipe, volume keys, themes, reading-friendly fonts up to 400 %, sharper scanned PDFs), your place kept across devices, reading streak and a yearly goal. Search all your books at once. Ebooks render in an isolated frame that cannot run the book's scripts or reach the app.
+- **Book library and reader:** PDF, EPUB, MOBI, AZW3, FB2 and CBZ (DRM-free), stored encrypted and synced to your phone; a full-screen reader built for mobile (tap or swipe, volume keys, themes, reading-friendly fonts up to 400 %, sharper scanned PDFs), your place kept across devices, reading streak and a yearly goal. Search all your books at once. Offline English dictionary: tap a word. Ebooks render in an isolated frame that cannot run the book's scripts or reach the app.
 - **Tasks** with a board, lists, calendar, repeats and checklists; rich-text **notes** and **contacts**.
 - **Finances:** income, spending and savings by month, with a monthly reminder, history and ECB exchange rates.
 - **Markets:** gold, silver, your favourite cryptocurrencies and the temperature of the economy with official data.
@@ -23,7 +23,7 @@ The interface is in Spanish (Spain) and English (UK); you pick the language on t
 
 - Everything lives in the vault folder you choose. The database is SQLite encrypted with SQLCipher 4; attached files are encrypted with AES-256-GCM. Your password goes through Argon2id and there is a recovery key in case you forget it.
 - Google tokens are stored only inside the encrypted database.
-- No telemetry. The only network requests go to Google (if you connect Drive), the ECB and Eurostat (other currencies and inflation), the News outlets and the Markets sources (public, nothing of yours is sent) and, unless you turn it off, a check on this repository's GitHub Releases for a new version.
+- No telemetry. The only network requests go to Google (if you connect Drive), the ECB and Eurostat (other currencies and inflation), the News outlets and the Markets sources (public, nothing of yours is sent), the online dictionary (only the word you tap, if it is not in the built-in one; can be turned off) and, unless you turn it off, a check on this repository's GitHub Releases for a new version.
 - Electron hardening: context isolation, sandbox, no Node in the renderer, strict CSP, external links open in your browser.
 
 ## Install
@@ -105,3 +105,7 @@ This is a personal tool shared as is. Bug reports and suggestions are welcome in
 The font licences are listed in [`build/licencias/`](build/licencias/LEEME.txt).
 
 Mellow Reader is not affiliated with or endorsed by Google.
+
+## Dictionary
+
+Offline: [Open English WordNet](https://en-word.net) (CC BY 4.0), derived from WordNet (Princeton University). Online: [FreeDictionaryAPI.com](https://freedictionaryapi.com), with data from [Wiktionary](https://www.wiktionary.org) (CC BY-SA 4.0).

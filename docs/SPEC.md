@@ -1,6 +1,6 @@
 # Especificación de la app personal
 
-Versión 0.27 · 28 de diciembre de 2026
+Versión 0.28 · 28 de diciembre de 2026
 
 Este documento recoge todas las decisiones de diseño tomadas antes de escribir código. Es la referencia para construir el proyecto fase a fase. Lo que aparece marcado como **verificar** depende de APIs o normativa externa que cambian con el tiempo y debe comprobarse en la documentación oficial antes de implementarlo.
 
@@ -256,6 +256,7 @@ Para leer libros dentro de la app, sobre todo en el móvil (D-123). Es para leer
   - tarjeta «Lectura» en Inicio;
   - al llegar al final, «¿Lo has terminado?» marca el libro como leído.
 - **Buscar en todos los libros (D-147):** «Buscar dentro» encuentra una palabra o frase en toda la biblioteca y abre el libro en ese sitio, sin mover la página por la que se iba. El texto se saca una vez por equipo.
+- **Diccionario (D-152):** un modo del lector en el que tocar una palabra (o arrastrar sobre una expresión corta) enseña su definición. Inglés sin conexión; lo que no esté, y el español, en internet, con la traducción al español de las palabras inglesas. Se puede apagar la parte de internet.
 - **Horas de cada libro (D-150):** en su portada y en Curiosidades, donde se elige qué libros cuentan para la media de palabras por minuto y de páginas por hora (D-151).
 - **Curiosidades (D-148):** hora y día de leer, ritmo y lo que queda de cada libro, en un enlace pequeño al final de la Biblioteca.
 - **Seguridad:** el ebook se pinta en un marco con otro origen y su propia CSP, sin acceso a la app ni a la red (D-123). Los PDF, con pdf.js, que no ejecuta su JavaScript. En Android la WebView deja cargar esos marcos internos (el del lector y los `blob:` de cada capítulo); cualquier otra navegación se abre fuera o no se carga (D-128).
