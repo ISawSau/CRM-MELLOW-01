@@ -1,3 +1,10 @@
+## Novedades de la 0.29.0 · Diccionario
+
+- **Toca una palabra y lee su definición.** En el lector, el botón del libro con una «A» (abajo) activa el modo selección. Funciona en ebooks y en PDF; para una expresión corta, arrastra sobre ella.
+- **Inglés sin conexión:** más de 88.000 palabras dentro de la app, con pronunciación, ejemplos y sinónimos que también se pueden tocar. Entiende las formas: «ran» lleva a «run».
+- **Si no está, la busca en internet,** y también la traducción al español. Solo viaja la palabra, y se puede apagar en «Aa».
+- **En español,** busca en internet; de momento, con la definición en inglés.
+
 ## Novedades de la 0.28.2 · Tu velocidad de lectura, bien medida
 
 - **Palabras por minuto (ppm):** en «curiosidades», tu media y la de cada libro. No dependen de la pantalla ni del tamaño de la letra.

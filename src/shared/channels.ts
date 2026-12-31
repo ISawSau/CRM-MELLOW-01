@@ -118,6 +118,7 @@ export const IPC_CHANNELS = [
   'books:curiosities',
   'books:setCounts',
   'week:summary',
+  'dict:online',
   'news:list',
   'news:refresh',
   'news:setSettings',

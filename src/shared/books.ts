@@ -239,6 +239,8 @@ export const readerPrefsSchema = z.object({
   voiceRate: z.number().min(0.5).max(2.5).default(1),
   /** «El mío»: la apariencia guardada por el usuario (null: aún no hay). */
   mine: z.record(z.string().max(40), z.unknown()).nullable().default(null),
+  /** Diccionario: buscar en internet lo que no esté en el equipo (D-152). */
+  dictOnline: z.boolean().default(true),
   /** Atenuar la pantalla (0 nada … 70 %). */
   dim: z.number().int().min(0).max(70).default(0),
   /** Android: pasar página con los botones de volumen. */

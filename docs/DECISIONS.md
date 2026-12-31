@@ -1512,3 +1512,15 @@ El usuario vio ritmos demasiado altos y propuso medir en palabras por minuto. `r
 - **Las palabras** se cuentan en el mismo texto que se saca para buscar (D-147); si falta, se saca al abrir Curiosidades. Un PDF escaneado (sin texto o con menos de 40 palabras por página) solo da páginas.
 - **Las páginas** son las del PDF; en los demás libros, de 300 palabras. Sin datos no se da ritmo.
 - **Saltos:** como mucho 3 páginas por cada cambio de posición.
+
+### D-152 · Diccionario en el lector (v0.29.0)
+
+El usuario pide un modo «selección» para tocar una palabra y ver su definición, sobre todo en inglés, con una base sin conexión y búsqueda en internet si no está.
+
+- **Un modo, y no una pulsación larga:** en el lector, tocar pasa página. Con el modo activado, tocar elige; deslizar y las flechas siguen pasando página.
+- **Sin conexión, Open English WordNet 2024** (CC BY 4.0): 88.000 palabras sueltas. `scripts/generar-diccionario.mjs` lo parte en 174 archivos de unos 100 KB en orden alfabético, así que cada búsqueda lee uno. Añade unos 5,6 MB a la descarga. El resultado va en el repositorio: compilar no depende de una web.
+- **Las formas irregulares** vienen en WordNet; las regulares (walked, boxes) se deducen.
+- **En internet, FreeDictionaryAPI.com:** gratis, sin clave, 1.000 consultas por hora y datos de Wiktionary (CC BY-SA 4.0), con traducciones. Wiktionary directamente rechaza las peticiones del entorno de desarrollo, así que no se ha podido probar.
+- **Privacidad:** solo viaja la palabra, desde el motor; no se guarda en ningún sitio. Se puede apagar.
+- **Español solo en internet** y con las definiciones en inglés, que es lo que da esa fuente. No se ha encontrado una base española libre y pequeña.
+- **PDF:** el texto y su sitio los da pdf.js; la letra tocada se calcula en proporción con una parecida. En los escaneados no hay texto que elegir y se avisa.

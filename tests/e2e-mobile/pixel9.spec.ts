@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { Server } from 'node:http'
+import { wordPlace } from '../support/word-place'
 import { makeEpub, makePdf } from '../support/books'
 import { FAKE_CSV, fakeNews } from '../support/fake-news'
 import { outside, ugly } from '../support/layout'
@@ -43,6 +44,7 @@ test.beforeAll(async ({ browser }) => {
       CRM_MOBILE_PORT: String(PORT),
       CRM_TEST_NEWS_URL: news.url,
       CRM_TEST_MARKETS_URL: news.url,
+      CRM_TEST_DICT_URL: news.url,
     },
     stdio: 'inherit',
   })
@@ -246,6 +248,20 @@ test('Biblioteca: buscar en todos los libros y curiosidades (D-147, D-148)', asy
   await expect(page.getByTestId('reader')).toBeVisible()
   await page.waitForTimeout(1500)
   await check('52-resultado')
+  // Diccionario (D-152): con el dedo, una palabra de arriba y otra de abajo.
+  await page.getByTestId('reader-select').click()
+  await check('54-elegir')
+  const chapter = () => page.frames().find((f) => f.url().startsWith('blob:'))!
+  const first = await wordPlace(page, chapter(), 'dolor')
+  await page.touchscreen.tap(first.x, first.y)
+  await page.getByTestId('dict-lang-en').click()
+  await expect(page.getByTestId('dict-entry')).toContainText('painful grief')
+  await check('55-diccionario')
+  await page.getByTestId('dict-more').click()
+  await expect(page.getByTestId('dict-translations')).toBeVisible()
+  await check('56-diccionario-internet')
+  await page.getByTestId('dict-card').getByRole('button', { name: 'Cerrar' }).click()
+  await page.getByTestId('reader-select').click()
   await page.getByTestId('reader-close').click()
   await page.getByTestId('library-find').getByRole('button', { name: 'Cerrar' }).click()
   await page.getByTestId('curiosities-open').click()

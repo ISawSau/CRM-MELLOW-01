@@ -1,5 +1,6 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { BookSection, ReaderTocItem } from '@shared/reader-messages'
+import { cleanWord, wordAt } from '@shared/dictionary'
 import { findText } from '@shared/text-search'
 import { fileUrl } from '../data/files'
 import { loadPdfJs } from './pdfjs'
@@ -90,7 +91,7 @@ export async function renderPdfPage(
 export interface PdfText {
   parts: string[]
   /** Su sitio en la página (null: un salto). */
-  boxes: ({ transform: number[]; width: number; height: number } | null)[]
+  boxes: ({ transform: number[]; width: number; height: number; font: string } | null)[]
 }
 
 export async function pdfPageText(doc: PDFDocumentProxy, pageNumber: number): Promise<PdfText> {
@@ -101,7 +102,12 @@ export async function pdfPageText(doc: PDFDocumentProxy, pageNumber: number): Pr
     if (!('str' in i)) continue
     if (i.str) {
       out.parts.push(i.str)
-      out.boxes.push({ transform: i.transform as number[], width: i.width, height: i.height })
+      out.boxes.push({
+        transform: i.transform as number[],
+        width: i.width,
+        height: i.height,
+        font: content.styles[i.fontName]?.fontFamily ?? 'sans-serif',
+      })
     }
     if (i.hasEOL) {
       out.parts.push(' ')
@@ -150,6 +156,105 @@ export async function markPdfPage(
       )
     }
   ctx.restore()
+}
+
+/**
+ * La palabra que hay en un punto de una página pintada (D-152), y cómo marcarla. `text` es
+ * falso si la página es una imagen.
+ */
+export async function pdfWordAt(
+  doc: PDFDocumentProxy,
+  pageNumber: number,
+  canvas: HTMLCanvasElement,
+  crop: number,
+  /** El punto, de 0 a 1 dentro del canvas. */
+  at: { x: number; y: number },
+): Promise<{ text: boolean; word: string | null; mark: () => () => void }> {
+  const text = await pdfPageText(doc, pageNumber)
+  const none = { text: text.parts.length > 0, word: null, mark: () => () => {} }
+  const page = await doc.getPage(pageNumber)
+  const base = page.getViewport({ scale: 1 })
+  const viewport = page.getViewport({ scale: canvas.width / (base.width * (1 - 2 * crop)) })
+  const [off, offY] = [viewport.width * crop, viewport.height * crop]
+  const [px, py] = [at.x * canvas.width + off, at.y * canvas.height + offY]
+  const rectOf = (p: number, from: number, to: number) => {
+    const { transform: m, width, height } = text.boxes[p]!
+    const h = height || 10
+    const a = viewport.convertToViewportPoint(m[4]! + width * from, m[5]! - h * 0.2) as number[]
+    const b = viewport.convertToViewportPoint(m[4]! + width * to, m[5]! + h * 0.9) as number[]
+    return {
+      left: Math.min(a[0]!, b[0]!),
+      top: Math.min(a[1]!, b[1]!),
+      width: Math.abs(b[0]! - a[0]!),
+      height: Math.abs(b[1]! - a[1]!),
+    }
+  }
+  const ctx = canvas.getContext('2d')!
+  // Dónde acaba cada letra: con una letra parecida, en proporción al ancho de verdad.
+  const cuts = (p: number): number[] => {
+    ctx.save()
+    ctx.font = `100px ${/^[a-z- ]+$/i.test(text.boxes[p]!.font) ? text.boxes[p]!.font : 'serif'}`
+    const s = text.parts[p]!
+    const total = ctx.measureText(s).width || 1
+    const out = [0]
+    for (let i = 1; i <= s.length; i++) out.push(ctx.measureText(s.slice(0, i)).width / total)
+    ctx.restore()
+    return out
+  }
+  const p = text.boxes.findIndex((b, i) => {
+    if (!b || !text.parts[i]!.trim()) return false
+    const r = rectOf(i, 0, 1)
+    return px >= r.left - 2 && px <= r.left + r.width + 2 && py >= r.top && py <= r.top + r.height
+  })
+  if (p < 0) return none
+  const r = rectOf(p, 0, 1)
+  const inside = cuts(p)
+  const x = (px - r.left) / (r.width || 1)
+  const letter = Math.max(0, inside.findIndex((c) => c > x) - 1)
+
+  // La página seguida, juntando las palabras partidas con guion al final de la línea.
+  let all = ''
+  const starts = text.parts.map((s, i) => {
+    const joined = !text.boxes[i] && /[A-Za-z\u00c0-\u1fff]-$/.test(text.parts[i - 1] ?? '')
+    const start = all.length
+    all += joined ? '' : s
+    return start
+  })
+  const found = wordAt(all, starts[p]! + letter)
+  if (!found) return none
+  // El guion de partir la línea no es de la palabra (el de «well-known», sí).
+  let word = ''
+  for (let i = found[0]; i < found[1]; i++) {
+    const part = starts.findLastIndex((s, k) => s <= i && !!text.boxes[k])
+    const last = i === starts[part]! + text.parts[part]!.length - 1
+    if (all[i] === '-' && last && !text.boxes[part + 1]) continue
+    word += all[i]
+  }
+  return {
+    text: true,
+    word: cleanWord(word) || null,
+    mark: () => {
+      const saved: [ImageData, number, number][] = []
+      ctx.save()
+      ctx.globalCompositeOperation = 'multiply'
+      ctx.fillStyle = 'rgb(255 205 80)'
+      for (const [i, s] of text.parts.entries()) {
+        const from = Math.max(found[0], starts[i]!)
+        const to = Math.min(found[1], starts[i]! + s.length)
+        if (!text.boxes[i] || from >= to) continue
+        const c = cuts(i)
+        const q = rectOf(i, c[from - starts[i]!]!, c[to - starts[i]!]!)
+        const [l, t] = [Math.floor(q.left - off), Math.floor(q.top - offY)]
+        const [w, h] = [Math.ceil(q.width) + 1, Math.ceil(q.height) + 1]
+        saved.push([ctx.getImageData(l, t, w, h), l, t])
+        ctx.fillRect(l, t, w, h)
+      }
+      ctx.restore()
+      return () => {
+        for (const [data, l, t] of saved.reverse()) ctx.putImageData(data, l, t)
+      }
+    },
+  }
 }
 
 /** Índice del PDF (marcadores), con el número de página de cada entrada. */

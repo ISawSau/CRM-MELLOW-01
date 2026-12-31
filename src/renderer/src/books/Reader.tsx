@@ -22,6 +22,7 @@ import { t } from '@shared/i18n'
 import type { BookMatch, FrameLocation, ReaderTocItem } from '@shared/reader-messages'
 import {
   ArrowLeft,
+  BookA,
   ChevronLeft,
   ChevronRight,
   Headphones,
@@ -35,6 +36,8 @@ import {
 import { call } from '../lib/ipc'
 import { isMobile } from '../lib/platform'
 import { useToast } from '../ui/Toast'
+import type { DictLang } from '@shared/dictionary'
+import { DictCard } from './DictCard'
 import { EbookPane } from './EbookPane'
 import { durationLabel, percentLabel } from './format'
 import { useBookFile, useReaderPrefs, useReaderUrl, useReadingStats } from './hooks'
@@ -209,6 +212,20 @@ export function Reader({
   /** De dónde se ha saltado (índice, enlace, búsqueda, barra), para volver (D-137). */
   const [jumps, setJumps] = useState<FrameLocation[]>([])
   const turned = useRef(0)
+  /** Modo selección (D-152): tocar una palabra enseña su definición. */
+  const [selecting, setSelecting] = useState(false)
+  const [word, setWord] = useState<{ word: string; low: boolean } | null>(null)
+  const [dictLang, setDictLang] = useState<DictLang>('en')
+  const closeWord = useCallback(() => {
+    setWord(null)
+    // Quita también la marca de la página.
+    pane.current?.select(true)
+  }, [])
+  const setSelection = useCallback((on: boolean) => {
+    setSelecting(on)
+    setWord(null)
+    pane.current?.select(on)
+  }, [])
   /**
    * Abierto para mirar un resultado: no se mueve la página por la que ibas hasta que se nota
    * que te has quedado leyendo (unas páginas).
@@ -343,6 +360,7 @@ export function Reader({
     (dir: 1 | -1) => {
       if (isMobile()) setChrome(false)
       setNote(null)
+      setWord(null)
       // Unas páginas después de saltar ya no hace falta el botón de volver.
       if (++turned.current > 8) setJumps([])
       if (dir === 1) next()
@@ -358,6 +376,8 @@ export function Reader({
         e.preventDefault()
         if (panel) setPanel(null)
         else if (note) setNote(null)
+        else if (word) closeWord()
+        else if (selecting) setSelection(false)
         else onClose()
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
@@ -381,10 +401,11 @@ export function Reader({
       window.removeEventListener('keydown', onKey)
       delete w.__crmVolume
     }
-  }, [panel, note, onClose, turn, prefs.volumeKeys])
+  }, [panel, note, word, selecting, closeWord, setSelection, onClose, turn, prefs.volumeKeys])
 
   const events: PaneEvents = {
-    onOpened: ({ toc: items, sectionFractions }) => {
+    onOpened: ({ toc: items, sectionFractions, lang }) => {
+      if (lang?.toLowerCase().startsWith('es')) setDictLang('es')
       setToc(items)
       setTicks(sectionFractions)
       if (wanted.current) runSearch(wanted.current.query)
@@ -419,7 +440,18 @@ export function Reader({
       // Como los enlaces de las notas: el sistema lo abre fuera (solo https).
       if (/^https:\/\//i.test(href)) window.open(href, '_blank', 'noreferrer')
     },
-    onEscape: () => (panel ? setPanel(null) : note ? setNote(null) : onClose()),
+    onEscape: () => {
+      if (panel) setPanel(null)
+      else if (note) setNote(null)
+      else if (word) closeWord()
+      else if (selecting) setSelection(false)
+      else onClose()
+    },
+    onWord: (w) => {
+      tracker.current?.touch()
+      setWord(w.word ? { word: w.word, low: w.low } : null)
+    },
+    onNoText: () => toast.show(t('Esta página es una imagen: no se pueden elegir sus palabras.')),
     onFind: () => setPanel('buscar'),
     onJump: jump,
     onNote: (n) => {
@@ -737,6 +769,32 @@ export function Reader({
         </section>
       )}
 
+      {selecting && !word && !panel && (
+        <div className="reader-back" data-testid="reader-selecting">
+          <span className="reader-select-hint">{t('Toca una palabra')}</span>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('Salir del modo selección')}
+            onClick={() => setSelection(false)}
+          >
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {word && (
+        <DictCard
+          key={`${dictLang}:${word.word}`}
+          word={word.word}
+          lang={dictLang}
+          online={prefs.dictOnline}
+          top={word.low}
+          onWord={(w) => setWord({ word: w, low: word.low })}
+          onLang={setDictLang}
+          onClose={closeWord}
+        />
+      )}
+
       <footer className="reader-bottom" data-visible={chrome || speaking !== null}>
         {!isMobile() && (
           <button type="button" className="btn" onClick={() => turn(-1)} data-testid="reader-prev">
@@ -759,6 +817,17 @@ export function Reader({
               }}
               data-testid="reader-slider"
             />
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('Diccionario: elegir palabras')}
+              title={t('Diccionario: elegir palabras')}
+              aria-pressed={selecting}
+              onClick={() => setSelection(!selecting)}
+              data-testid="reader-select"
+            >
+              <BookA {...ICON} />
+            </button>
             {speaking === null && (
               <button
                 type="button"
@@ -1270,6 +1339,15 @@ export function Reader({
                     <span>{t('Animar el paso de página')}</span>
                   </label>
                 )}
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={prefs.dictOnline}
+                    onChange={(e) => setPrefs({ dictOnline: e.target.checked })}
+                    data-testid="reader-dict-online"
+                  />
+                  <span>{t('Diccionario: buscar en internet las palabras que no estén')}</span>
+                </label>
                 <label className="check">
                   <input
                     type="checkbox"

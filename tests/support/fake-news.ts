@@ -1,3 +1,4 @@
+import { dictionaryBody } from './dictionary'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { marketBody } from './fake-markets'
@@ -90,6 +91,8 @@ export async function fakeNews(): Promise<{ server: Server; url: string }> {
       )
     if (u === FED)
       return res.end('The Committee decided to lower the target range for the federal funds rate')
+    const word = dictionaryBody(u)
+    if (word !== null) return res.end(word)
     const market = marketBody(u)
     if (market !== null) return res.end(market)
     res.end(FEEDS.find(([k]) => u.includes(k))?.[1]() ?? '<rss></rss>')

@@ -64,6 +64,8 @@ export type ToFrame =
   | { type: 'goToMatch'; cfi: string }
   /** Leer en voz alta: el marco da el texto párrafo a párrafo y lo marca. */
   | { type: 'speak'; to: 'start' | 'next' | 'prev' | 'stop' }
+  /** Modo selección (D-152): tocar una palabra la elige en vez de pasar página. */
+  | { type: 'select'; on: boolean }
 
 export interface FrameLocation {
   cfi: string
@@ -116,6 +118,8 @@ export type FromFrame =
       /** Dónde empieza cada capítulo (marcas en la barra de avance). */
       sectionFractions: number[]
       dir: 'ltr' | 'rtl'
+      /** Idioma del libro, si lo dice. */
+      lang: string | null
       /** Tamaño del texto (bytes), para el tiempo que queda. */
       fixedLayout: boolean
     }
@@ -134,5 +138,7 @@ export type FromFrame =
   | { type: 'jump' }
   /** El párrafo que toca leer en voz alta (null: se acabó el libro). */
   | { type: 'speech'; text: string | null; lang: string | null }
+  /** Palabra elegida (null: se ha tocado fuera) y si está en la mitad de abajo. */
+  | { type: 'word'; word: string | null; low: boolean }
   | { type: 'link'; href: string }
   | { type: 'error'; message: string }
