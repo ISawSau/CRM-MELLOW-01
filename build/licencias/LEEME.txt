@@ -5,6 +5,11 @@ Mellow Reader
   La propia app. Licencia: MIT (texto completo en CRM-Mellow-MIT.txt).
   Código fuente: https://github.com/ISawSau/CRM-MELLOW-01
 
+Diccionario de inglés (dentro de la app)
+  Open English WordNet 2024, con un formato propio y solo las palabras sueltas.
+  Licencia: CC BY 4.0 (open-english-wordnet-CC-BY-4.0.txt). Sale de WordNet, de la
+  Universidad de Princeton (wordnet-princeton.txt). Origen: https://en-word.net
+
 Tipos de letra (dentro de la app)
   Archivo, DM Sans y JetBrains Mono (la interfaz) y Tinos, EB Garamond, Literata,
   Atkinson Hyperlegible y OpenDyslexic (el lector de libros), de los paquetes de Fontsource, sin modificar.
